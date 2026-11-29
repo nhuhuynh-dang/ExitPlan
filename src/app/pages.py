@@ -876,7 +876,7 @@ def compare(root,data,t):
     else:
         best_net=max(p['net'] for p in plans.values())
         planner_notice('Không phương án nào đạt mục tiêu. Tiền ròng cao nhất: '+fmt.vnd(best_net)+'. Giảm mục tiêu hoặc thay đổi danh mục; không diễn giải chênh lệch chi phí như lợi ích của phương án đạt mục tiêu.','warning')
-    st.warning('Ước tính chi phí chỉ dựa trên BA mức giá mua tại thời điểm quan sát, KHÔNG phải giá khớp thực. Phần vượt độ sâu chỉ được báo dưới dạng khoảng lạc quan – bi quan.')
+    st.info('Kết quả được mô phỏng từ 3 mức giá mua tốt nhất tại thời điểm quan sát, không bảo đảm giá khớp thực tế. Khối lượng vượt độ sâu sổ lệnh chỉ được đánh giá theo khoảng giả định.')
     with st.container(key='ep_compare_charts'):
         c1,c2=st.columns(2,gap='medium')
         with c1, st.container(key='ep_compare_tradeoff'):
