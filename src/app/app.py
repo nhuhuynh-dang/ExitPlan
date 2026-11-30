@@ -86,7 +86,6 @@ with st.sidebar:
     size_pt=12
     st.divider()
     sidebar_live(ROOT)
-    st.caption('Không đặt lệnh thật')
 
 st.markdown(theme_css(mode),unsafe_allow_html=True)
 config=dict(mode=mode,accent=accent,font=font,size_pt=size_pt,theme=palette(mode,accent))
