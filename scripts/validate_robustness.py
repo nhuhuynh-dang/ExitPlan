@@ -131,7 +131,9 @@ def main():
     strategy=pd.DataFrame(details)
     save('strategy_detail',strategy)
     summary=strategy.groupby('strategy').agg(n=('net','size'),net_mean=('net','mean'),
-        cost_mean=('cost','mean'),hhi_mean=('hhi','mean'),target_rate=('satisfied','mean')).reset_index()
+        cost_mean=('cost','mean'),hhi_mean=('hhi','mean'),target_rate=('satisfied','mean'),
+        net_cv_pct=('net',lambda x:100*x.std(ddof=0)/x.mean() if x.mean()>0 else float('nan')),
+        hhi_range=('hhi',lambda x:x.max()-x.min())).reset_index()
     save('strategy_summary',summary)
     latest_table=strategy[strategy.snapshot_ts.eq(latest_stamp)]
     save('latest_snapshot',latest_table)
