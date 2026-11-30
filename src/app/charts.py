@@ -40,10 +40,10 @@ def tradeoff_fig(frontier,plans,t):
                                  customdata=frontier['lamb'],hovertemplate='Chi phí %{x:,.0f} đ<br>HHI %{y:.4f}<br>λ %{customdata:.2f}<extra></extra>'))
     if plans:
         for i,p in plans.items():
-            if i not in ('A','B','C'):continue
+            if i not in ('A','B','C','P'):continue
             fig.add_trace(go.Scatter(x=[p['cost']],y=[p['hhi']],name=f'{i} · {p["label"]}',mode='markers+text',
                                      text=[i],textposition='top center',marker=dict(size=13,line=dict(width=1,color=t['text']),
-                                     color={'A':t['accent'],'B':t['secondary'],'C':t['tertiary']}[i]),
+                                     color={'A':t['accent'],'B':t['secondary'],'C':t['tertiary'],'P':'#D97706'}[i]),
                                      hovertemplate=f'{i}: %{{x:,.0f}} đ; HHI %{{y:.4f}}<extra></extra>'))
     layout(fig,t,height=385)
     fig.update_xaxes(title='Chi phí thanh khoản (đồng)')
