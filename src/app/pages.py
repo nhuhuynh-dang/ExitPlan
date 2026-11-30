@@ -889,9 +889,9 @@ def compare(root,data,t):
                                 st.session_state['ep_plan_quotes'],params['target'],params['fee'],params['tax'])
                     except (RuntimeError,ValueError,KeyError):
                         st.warning('Chưa tính được đường đánh đổi. Bốn phương án vẫn được giữ nguyên.')
-                st.caption('A/B/C được hiển thị ngay. Tính đường λ khi cần phân tích chi tiết hoặc xuất CSV.')
+                st.caption('A/B/C/P được hiển thị ngay. Tính đường λ khi cần phân tích chi tiết hoặc xuất CSV.')
             plot(charts.compare_style(charts.tradeoff_fig(st.session_state.get('ep_frontier'),plans,t),t),'EP02_tradeoff')
-            st.markdown(guide('Đường λ (khi đã tính) thể hiện các nghiệm B ở từng mức ưu tiên; A/B/C là các phương án đối chiếu.',
+            st.markdown(guide('Đường λ (khi đã tính) thể hiện các nghiệm B ở từng mức ưu tiên; A/C là hai nghiệm biên, P là phương án đối chứng. Các mức λ có thể trùng nghiệm.',
                 'Đường này phản ánh kết quả theo ràng buộc và hàm mục tiêu mô phỏng, không phải lợi nhuận kỳ vọng.'),unsafe_allow_html=True)
         with c2, st.container(key='ep_compare_holdings'):
             _overview_section('Giá trị danh mục trước/sau','bar_chart')
