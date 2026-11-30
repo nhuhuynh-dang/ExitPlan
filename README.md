@@ -1,4 +1,4 @@
-# ExitPlan — Dashboard hỗ trợ lập phương án thanh lý danh mục
+# ExitPlan — Hệ thống hỗ trợ tối ưu hóa thanh lý danh mục cổ phiếu
 
 **Smart Portfolio Exit | Đồ án Gói phần mềm ứng dụng cho tài chính 1**
 
