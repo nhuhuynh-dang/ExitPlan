@@ -50,6 +50,7 @@ def _solve(candidates,holdings,quotes,target,strategy,lamb,fee,tax,lot,time_limi
         dc,da=normalization
         vals=(1-lamb)*(costs/dc if dc>1e-8 else np.zeros_like(costs))+lamb*(concs/da if da>1e-12 else np.zeros_like(concs))
         # Multiplying the entire objective by a positive constant preserves its optimizer.
+        for idx in by.values():vals[idx]-=float(np.min(vals[idx]))
         vals=vals/max(float(np.max(np.abs(vals))),1.)
     else: vals=props+0.0001*nets
     n=len(candidates); rows=len(syms)+(2 if achievable else 0)
@@ -87,6 +88,8 @@ def _solve(candidates,holdings,quotes,target,strategy,lamb,fee,tax,lot,time_limi
                             uncovered=p['uncovered'],visible_depth=sum(v for _,v in q.bids),
                             avg_price=p['avg_price']))
     net=sum(d['net'] for d in details); after=[d['after_value'] for d in details]
+    if achievable and (net<target-.01 or net>target+max_lot+.02):
+        raise RuntimeError('Nghiệm MILP không đạt ràng buộc tiền ròng khi đối chiếu lại.')
     return dict(id=strategy,label=STRATEGIES[strategy],net=net,target=target,satisfied=net>=target-0.01,
                 shortfall=max(0,target-net),cost=sum(d['liquidity_cost'] for d in details),
                 gross=sum(d['gross'] for d in details),fee=sum(d['fee'] for d in details),
@@ -121,8 +124,10 @@ def payoff_ranges(a,c):
 def _balanced(candidates,holdings,quotes,target,lamb,fee,tax,lot,a,c):
     dc,da=payoff_ranges(a,c)
     # Exact endpoints; a constant objective cannot create a trade-off.
-    if lamb==0 or da<=1e-12 or not a['achievable']:p=a
-    elif lamb==1 or dc<=1e-8:p=c
+    if not a['achievable'] or lamb==0:p=a
+    elif lamb==1:p=c
+    elif da<=1e-12:p=a
+    elif dc<=1e-8:p=c
     else:p=_solve(candidates,holdings,quotes,target,'B',lamb,fee,tax,lot,normalization=(dc,da))
     return dict(p,id='B',label=STRATEGIES['B'],cost_range=dc,proxy_range=da)
 
