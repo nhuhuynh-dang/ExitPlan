@@ -6,8 +6,6 @@ ExitPlan là ứng dụng hỗ trợ nhà đầu tư cá nhân xây dựng phư�
 
 Ứng dụng được phát triển bằng Python và Streamlit, sử dụng dữ liệu thị trường từ SSI FastConnect V3 và mô hình tối ưu hóa nguyên tuyến tính hỗn hợp (MILP). ExitPlan phục vụ phân tích và mô phỏng học thuật, không kết nối tài khoản giao dịch, không đặt lệnh thật và không đưa ra khuyến nghị đầu tư.
 
-**Nguyên tắc sử dụng:** Nhà đầu tư và giảng viên không cần tài khoản SSI, API Key hay Secret. Quyền truy xuất dữ liệu thị trường là trách nhiệm của bên vận hành ExitPlan.
-
 ## 1. Hướng dẫn chạy lần đầu
 
 ### Dành cho người nhận đồ án
