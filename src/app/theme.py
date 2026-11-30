@@ -1260,6 +1260,20 @@ def compare_css(mode):
 }
 .stApp [data-testid="stAppViewContainer"]:has(.ep-compare-header) .ep-verdict strong,
 .stApp :is(.st-key-ep_compare_tradeoff,.st-key-ep_compare_holdings,.st-key-ep_compare_waterfall) .ep-guide strong{color:__C_TEXT__ !important;}
+/* Results: keep consecutive notices visually separate and leave breathing room
+   between chart guides and the bottom of their enclosing cards. */
+.stApp [data-testid="stAppViewContainer"]:has(.ep-compare-header) .ep-verdict{
+    margin:6px 0 10px !important;
+}
+.stApp [data-testid="stAppViewContainer"]:has(.ep-compare-header) [data-testid="stAlert"]{
+    margin:6px 0 16px !important;
+}
+.stApp :is(.st-key-ep_compare_tradeoff,.st-key-ep_compare_holdings,.st-key-ep_compare_waterfall) .ep-guide{
+    margin:8px 0 12px !important;padding:14px 16px 16px !important;
+}
+.stApp :is(.st-key-ep_compare_tradeoff,.st-key-ep_compare_holdings,.st-key-ep_compare_waterfall){
+    padding-bottom:24px !important;
+}
 /* Explicit add: ensure disabled state is visually distinct and button stays legible. */
 .stApp .st-key-ep_stock_preview_actions [data-testid="stButton"] button:disabled{
     background:__C_DISABLED__ !important;color:__C_MUTED__ !important;border:1px solid __C_BORDER__ !important;opacity:1 !important;cursor:not-allowed;
@@ -1277,6 +1291,7 @@ def compare_css(mode):
     .st-key-ep_compare_charts [data-testid="stHorizontalBlock"]{flex-direction:column !important;}
     .st-key-ep_compare_charts [data-testid="stColumn"]{width:100% !important;flex:1 1 100% !important;}
     .stApp :is(.st-key-ep_compare_table,.st-key-ep_compare_pending,.st-key-ep_compare_filter,.st-key-ep_compare_tradeoff,.st-key-ep_compare_holdings,.st-key-ep_compare_waterfall,.st-key-ep_compare_detail){padding:12px !important;}
+    .stApp :is(.st-key-ep_compare_tradeoff,.st-key-ep_compare_holdings,.st-key-ep_compare_waterfall){padding-bottom:20px !important;}
 }
 </style>
 """
