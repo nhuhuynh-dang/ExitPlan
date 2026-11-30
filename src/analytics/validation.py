@@ -62,3 +62,27 @@ def invariant_check(plans, holdings, fee_rate, tax_rate, lot=100):
         if not (0<=p['hhi']<=1):failures.append(f'{key}: HHI ngoài [0,1]')
         if p['satisfied']!=(p['net']>=p['target']-.01):failures.append(f'{key}: cờ đạt mục tiêu sai')
     return failures
+
+
+def evaluate_fixed_plan(plan, later_quotes, fee, tax, lot=100):
+    """Evaluate previously chosen quantities on a later book, without re-optimizing.
+
+    Conservative round-lot depth cap. This is observable liquidity, not actual fills.
+    """
+    planned=covered=0
+    net=cost=0.
+    for row in plan['details']:
+        qty=int(row['sold'])
+        q=later_quotes[row['symbol']]
+        depth=sum(v for _,v in q.bids)
+        executable=min(qty,(int(depth)//lot)*lot)
+        preview=sell_preview(q,executable,fee,tax)
+        planned+=qty
+        covered+=preview['covered']
+        net+=preview['net']
+        cost+=preview['cost']
+    return dict(planned_shares=planned,covered_shares=covered,
+                coverage_pct=100*covered/planned if planned else None,
+                full_coverage=covered==planned,net_later=net,cost_later=cost,
+                net_change=net-plan['net'],shortfall_later=max(0.,plan['target']-net),
+                target_later=net>=plan['target']-.01)
