@@ -23,6 +23,11 @@ OPTIONAL_DATA = (
     "outputs/tables/validation_replay_ssi_20261127.csv",
     "outputs/tables/intraday_daily_analysis.csv",
     "outputs/tables/intraday_analysis_summary.csv",
+    "outputs/tables/pytest_result.txt",
+    "outputs/tables/strategy_comparison_detail.csv",
+    "outputs/tables/strategy_comparison_summary.csv",
+    "outputs/tables/lambda_sensitivity_summary.csv",
+    "outputs/tables/target_sensitivity_summary.csv",
 )
 
 
@@ -40,7 +45,13 @@ def select_files(root):
             selected.add(path)
     for pattern in ("data/processed/ssi_intraday_1m_*.parquet",
                     "outputs/tables/validation_*_ssi.csv",
-                    "outputs/tables/validation_*_ssi_summary.json"):
+                    "outputs/tables/validation_*_ssi_summary.json",
+                    "outputs/tables/validation_replay_ssi_????????.csv",
+                    "outputs/tables/validation_replay_ssi_????????_summary.json",
+                    "outputs/tables/robustness_*.csv",
+                    "outputs/tables/robustness_summary.json",
+                    "outputs/tables/robustness_tradeoff.html",
+                    "outputs/tables/ssi_unit_audit_????????.csv"):
         selected.update(p.relative_to(root).as_posix() for p in root.glob(pattern) if p.is_file())
     for name in selected:
         p = root / name
