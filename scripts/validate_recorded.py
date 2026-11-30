@@ -45,9 +45,10 @@ if __name__=='__main__':
     df['source']='ssi_fastconnect_v3_ws' if is_ssi else 'saved_book'
     df['target_net']=a.target;df['fee_rate']=a.fee;df['tax_rate']=a.tax
     df['lambda_weight']=a.lambda_weight;df['interval_seconds']=a.interval_seconds
+    df['model_version']='payoff_minmax_v1'
     path=ROOT/f'outputs/tables/validation_replay{suffix}.csv';path.parent.mkdir(parents=True,exist_ok=True)
     df.to_csv(path,index=False,encoding='utf-8-sig')
-    summary={'statistics':replay_summary(df),'skipped':reasons,'sample_interval_seconds':a.interval_seconds,
+    summary={'model_version':'payoff_minmax_v1','statistics':replay_summary(df),'skipped':reasons,'sample_interval_seconds':a.interval_seconds,
              'source_kinds':sorted(data['data_kind'].unique().tolist()),'input':str(input_path.name)}
     (ROOT/f'outputs/tables/validation_replay{suffix}_summary.json').write_text(json.dumps(summary,indent=2,ensure_ascii=False),encoding='utf-8')
     print(json.dumps(summary,ensure_ascii=False,indent=2))
