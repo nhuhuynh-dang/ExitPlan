@@ -146,7 +146,7 @@ py -m streamlit run src/app/app.py
 - Trong khung thu thập 09:15–11:30 và 13:00–14:30 (UTC+7), hệ thống tự nhận bản tin SSI, chuẩn hóa và tích lũy snapshot theo đợt khoảng 60 giây.
 - Nghỉ trưa và giai đoạn đầu/cuối phiên sử dụng snapshot gần nhất. Sau 15:15 hoặc ngoài ngày giao dịch, hệ thống bổ sung OHLCV của ngày giao dịch hoàn thành gần nhất; nếu SSI chưa có dữ liệu mới, ghi rõ ngày dữ liệu hiện có.
 - Giá đóng cửa chỉ dùng làm tham chiếu, không thay thế sổ lệnh dùng cho mô phỏng thanh lý. Phương án đã tính được gắn với snapshot gốc.
-- Không chạy bộ ghi thủ công đồng thời với bộ ghi tự động của dashboard. Chế độ tự động hiện sử dụng lịch năm 2026 và chưa được xác nhận end-to-end trong phiên thật sau lần nâng cấp gần nhất.
+- Không chạy bộ ghi thủ công đồng thời với bộ ghi tự động của dashboard. Chế độ tự động hiện sử dụng lịch năm 2026. Đã ghi nhận nhận và tích lũy dữ liệu phiên 30/11/2026 trên máy tác giả; không đồng nghĩa với kiểm chứng mọi tình huống mất kết nối.
 
 Chi tiết vận hành: [SSI tự động trong ExitPlan](docs/SSI_DASHBOARD_LIVE.md). Tài liệu API: [SSI Developer Portal](https://developers.ssi.com.vn/).
 
@@ -155,11 +155,11 @@ Chi tiết vận hành: [SSI tự động trong ExitPlan](docs/SSI_DASHBOARD_LIV
 | Phương án | Mục tiêu |
 | --- | --- |
 | A — Chi phí thấp | Giảm chi phí thanh khoản |
-| B — Cân bằng | Cân bằng chi phí và mức tập trung bằng λ |
+| B — Cân bằng | Chuẩn hóa hai mục tiêu theo khoảng từ nghiệm A/C, kết hợp bằng λ |
 | C — Giảm tập trung | Giảm đại lượng đại diện cho mức tập trung |
 | P — Theo tỷ lệ | Xấp xỉ thanh lý theo tỷ lệ danh mục |
 
-MILP lựa chọn lượng bán rời rạc theo lô 100 CP, tối đa 12 mã, giới hạn bởi số lượng sở hữu và độ sâu ba mức giá mua quan sát được. Tiền ròng bằng doanh số khớp mô phỏng trừ phí và thuế. HHI được tính sau khi tìm nghiệm; B và C tối ưu đại lượng đại diện cho mức tập trung, không trực tiếp tối ưu HHI.
+MILP lựa chọn lượng bán rời rạc theo lô 100 CP, tối đa 12 mã, giới hạn bởi số lượng sở hữu và độ sâu ba mức giá mua quan sát được. Tiền ròng bằng doanh số khớp mô phỏng trừ phí và thuế. HHI được tính sau khi tìm nghiệm; B và C tối ưu đại lượng đại diện cho mức tập trung, không trực tiếp tối ưu HHI. B dùng chuẩn hóa min–max theo hai nghiệm biên A/C: (1−λ)(C−C_A)/(C_C−C_A) + λ(S−S_C)/(S_A−S_C), với S là tổng bình phương giá trị còn lại chia cho bình phương giá trị danh mục ban đầu. Hai nghiệm biên được tối ưu theo thứ tự ưu tiên; khoảng bằng 0 được xử lý riêng, không ép các nghiệm λ phải khác nhau. Giới hạn 16 giây mỗi lần gọi solver, MIP relative gap 1e−8.
 
 ADV20 sử dụng 20 phiên khối lượng giao dịch; Sigma20 sử dụng 20 lợi suất từ 21 giá đóng cửa trước ngày snapshot, có kiểm tra lịch giao dịch. Thiếu dữ liệu hợp lệ được hiển thị rõ thay vì thay bằng giá trị giả.
 
@@ -179,18 +179,33 @@ py scripts/validate_recorded.py --holdings HPG:5000 VPB:4000 ACB:3000 --target 1
 
 Sao lưu kết quả replay cũ trước khi chạy lại vì script cập nhật tệp kết quả cùng tên. Replay chỉ sử dụng thời điểm có đủ sổ lệnh đồng bộ, không đo tỷ lệ khớp lệnh thật.
 
-**Mốc thực nghiệm đã ghi nhận ngày 27/11/2026:**
+**Kiểm chứng sau khi chuẩn hóa mô hình:**
+
+```powershell
+py scripts/validate_robustness.py
+```
+
+Script chạy trên toàn bộ snapshot SSI đã lưu; có thể thêm `--day 2026-11-30` để chỉ chọn một ngày. Tại mỗi thời điểm hợp lệ, tối ưu A/B/C/P, cố định lượng bán và đánh giá trên sổ lệnh quan sát đầu tiên từ t+60, t+120 hoặc t+300 giây đến thời điểm đó cộng 30 giây, trong cùng phiên. Không tái tối ưu lượng bán khi đánh giá độ trễ, không forward-fill. Báo riêng số cặp đủ dữ liệu, tỷ lệ lượng bán được độ sâu bao phủ, tiền ròng, thiếu hụt và tỷ lệ đạt mục tiêu sau độ trễ; không phải tỷ lệ khớp lệnh thật. Kiểm tra độ nhạy λ (0; 0,25; 0,5; 0,75; 1) và phí (0,05%; 0,15%; 0,30% với tham số mặc định). Xuất `robustness_*.csv`, `robustness_summary.json` và biểu đồ HTML từ kết quả thật. Các tỷ lệ trong CSV là dạng 0–1, trừ coverage_pct/coverage_mean_pct.
+
+**Đối chiếu đơn vị SSI (bên vận hành):**
+
+```powershell
+py scripts/audit_ssi_units.py --day 2026-11-30 --online
+```
+
+Có thể bỏ `--online` để chỉ so khớp bản tin raw và snapshot đã chuẩn hóa. Chế độ online đọc OHLCV và securitiesSummary, đối chiếu giá/khối lượng và xuất `ssi_unit_audit_20261130.csv`; không sửa hệ số quy đổi hoặc dữ liệu gốc. Tài liệu [Trade/Quote](https://developers.ssi.com.vn/en/docs/api-reference/subscribeUnsubscribeMarketData) ghi rõ Trade p là VND nhưng ví dụ Quote có thang giá 45.45, không mặc định dùng chung một hệ số. [OHLC](https://developers.ssi.com.vn/en/docs/api-reference/data-ohlc) và [securitiesSummary](https://developers.ssi.com.vn/en/docs/api-reference/data-securitiesSummary) hỗ trợ đối chiếu. Cần kiểm tra khối lượng bid trên bảng giá chính thức tại cùng thời điểm trước khi xác nhận đơn vị CP độc lập.
+
+**Mốc thu thập đã ghi nhận đến ngày 30/11/2026:**
 
 | Chỉ tiêu | Kết quả |
 | --- | ---: |
-| Bản ghi snapshot theo mã và thời điểm | 17.408 |
-| Mã có snapshot | 461 |
-| Mã đủ lịch sử ADV20 và Sigma20 theo kiểm tra lịch | 406 |
+| Bản ghi snapshot theo mã và thời điểm | 23.473 |
+| Mã có snapshot | 483 |
+| Số ngày có sổ lệnh | 2 |
 | Dữ liệu OHLCV 1 phút (ACB, HPG, VPB) | 6.740 nến / 10 ngày giao dịch |
-| Replay phương án B, mục tiêu 100 triệu đồng | 67/67 thời điểm hợp lệ đạt mục tiêu |
-| Kiểm thử tự động, xác nhận ngày 28/11/2026 | 134 bài đạt |
+| Kiểm thử tự động trước lần sửa chuẩn hóa | 139 bài đạt |
 
-Đây là mốc tham chiếu đã ghi nhận, không phải số liệu cố định của ứng dụng. Replay có 53 thời điểm bị bỏ qua do thiếu snapshot đồng bộ; 100% chỉ tính trên 67 thời điểm hợp lệ của một ngày thu thập. Dữ liệu intraday OHLCV 10 ngày không tương đương sổ lệnh WebSocket 10 ngày.
+Kết quả replay và so sánh phương án từ mô hình trước khi chuẩn hóa chỉ là mốc lịch sử, phải tính lại trước khi trích dẫn. Dữ liệu OHLCV 10 ngày không tương đương sổ lệnh WebSocket 10 ngày. Không coi tỷ lệ đạt mục tiêu tại thời điểm tối ưu là bằng chứng dự báo độc lập.
 
 ## 6. Cấu trúc dự án
 
