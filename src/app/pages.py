@@ -846,15 +846,27 @@ def compare(root,data,t):
         rows.append([k+' · '+p['label'],fmt.vnd(p['net']),fmt.vnd(p['cost']),fmt.bps(p['cost_bps']),
                      fmt.shares(p['uncovered']),fmt.num(p['hhi'],4),fmt.pct(p['max_weight']),
                      fmt.vnd(p['shortfall']),'Đạt' if p['satisfied'] else 'Chưa đạt'])
-    selected=st.session_state.get('ep_compare_selected') or 'B'
+    selected=st.session_state.get('ep_compare_view','B')
+    if selected not in plans:
+        selected='B'
     with st.container(key='ep_compare_table'):
         _overview_section('Bảng tổng hợp phương án','table_chart')
         st.markdown(html_table(columns,rows,numeric=set(range(1,8)),pills={8:{'Đạt':'ok','Chưa đạt':'warn'}},
             tooltips={'Chi phí TK':'Chênh lệch so với giá gần nhất ở lượng được bao phủ','HHI sau bán':'Tổng bình phương tỷ trọng giá trị còn lại'},
             highlight_row=list(plans).index(selected) if selected in plans else None),unsafe_allow_html=True)
     with st.container(key='ep_compare_filter'):
-        sel=choose('Xem chi tiết', ['A','B','C','P'],default='B',key='ep_compare_selected') or 'B'
-    p=plans[sel]
+        st.markdown('**Xem chi tiết**')
+        def _select_plan(sid):
+            st.session_state['ep_compare_view']=sid
+        for col,sid in zip(st.columns(4,gap='small'),('A','B','C','P')):
+            with col:
+                st.button(('✓ ' if sid==selected else '')+sid,
+                          key='ep_compare_pick_'+sid,
+                          type='primary' if sid==selected else 'secondary',
+                          use_container_width=True,on_click=_select_plan,args=(sid,),
+                          help=plans[sid]['label'])
+        st.caption('Đang xem phương án '+selected+' · '+plans[selected]['label'])
+    p=plans[selected]
     kpi=[{'label':'Tiền thu ròng','value':fmt.vnd_big(p['net']),'note':'Ước tính tại một thời điểm'},
          {'label':'Chi phí thanh khoản','value':fmt.vnd_big(p['cost']),'note':fmt.bps(p['cost_bps'])+' bps'},
          {'label':'HHI sau bán','value':fmt.num(p['hhi'],4),'note':'Chỉ số tập trung danh mục'},
@@ -1095,9 +1107,6 @@ def data_page(root,data,t):
             cols={'symbol':'Mã','board':'Sàn','name':'Tên doanh nghiệp','icbName':'Ngành','lotSize':'Lô giao dịch'}
             paged_table(shown[[k for k in cols if k in shown]].rename(columns=cols),'ep_catalog_page')
             st.download_button('Tải danh mục CSV',fmt.csv_bom(shown),'ExitPlan_catalog.csv','text/csv')
-    with st.expander('Hướng dẫn kỹ thuật dành cho bên vận hành',expanded=False):
-        st.code('py scripts/ssi_v3_sync.py --check\\npy scripts/ssi_v3_sync.py --catalog',language='powershell')
-        st.caption('Người dùng không cần API cá nhân. Chỉ bên vận hành cấu hình SSI ở backend; xem tài liệu kỹ thuật trong thư mục docs.')
     st.subheader('Chất lượng dữ liệu')
     if data.get('use_ssi'):
         report=Path(root)/'outputs/tables/ssi_ws_quality.json'
@@ -1169,9 +1178,9 @@ def data_page(root,data,t):
     st.subheader('Trạng thái kết nối dữ liệu')
     from src.ingest.ssi_dashboard_live import operator_live_enabled
     if operator_live_enabled():
-        st.caption('Bên vận hành tự cập nhật dữ liệu SSI theo phiên; người dùng không cần API riêng. Trạng thái tại thanh bên.')
+        st.caption('Dữ liệu SSI được cập nhật theo phiên. Theo dõi trạng thái tại thanh bên.')
     else:
-        st.caption('Đang sử dụng dữ liệu đã lưu để phân tích. Không cần tài khoản hoặc API SSI cá nhân.')
+        st.caption('Đang sử dụng dữ liệu đã lưu để phân tích.')
     ssi_status=Path(root)/'outputs/tables/ssi_recorder_status.json'
     status_file=ssi_status if ssi_status.is_file() or data.get('use_ssi') else Path(root)/'outputs/tables/recorder_status.json'
     if status_file.exists():
@@ -1205,8 +1214,6 @@ def data_page(root,data,t):
                 unsafe_allow_html=True,
             )
             if kind=='synthetic':st.warning('Bộ ghi chỉ đang mô phỏng. Chưa có kết nối WebSocket thật.')
-            with st.expander('Chi tiết kỹ thuật · Nhật ký JSON',expanded=False):
-                st.code(json.dumps(status,ensure_ascii=False,indent=2),language='json')
         except (OSError,ValueError) as ex:
             st.error(f'Tệp trạng thái không hợp lệ: {ex}')
     else:
