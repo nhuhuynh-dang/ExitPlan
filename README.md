@@ -11,7 +11,7 @@ ExitPlan là ứng dụng hỗ trợ nhà đầu tư cá nhân xây dựng phư�
 ### Dành cho người nhận đồ án
 
 1. Cài Python 3.11 hoặc 3.12 từ [python.org](https://www.python.org/downloads/). Trên Windows, chọn cài Python Launcher hoặc thêm Python vào PATH.
-2. Giải nén `ExitPlan_Submission.zip` và mở terminal tại thư mục `ExitPlan` chứa `run_exitplan.py`.
+2. Giải nén gói ZIP đã nộp (tên tệp có thể được đổi theo quy định học phần) và mở terminal tại thư mục `ExitPlan` chứa `run_exitplan.py`. Không chạy trực tiếp bên trong ZIP.
 3. Chạy một lệnh:
 
 **Windows (PowerShell):**
@@ -26,7 +26,7 @@ py run_exitplan.py
 python3 run_exitplan.py
 ```
 
-Launcher tự tạo môi trường `.venv` và cài các thư viện từ `requirements.txt` ở lần đầu (cần Internet để tải thư viện), sau đó mở Streamlit tại **http://localhost:8501**. Các lần sau tái sử dụng môi trường riêng. Không cần API Key SSI để xem dữ liệu thực đã lưu. Mặc định launcher tắt kết nối API để tái lập kết quả offline; dữ liệu được đọc theo đường dẫn tương đối trong thư mục dự án, không phụ thuộc máy người thực hiện đồ án. Nhấn Ctrl+C để dừng.
+Launcher tự tạo môi trường `.venv` và cài các thư viện từ `requirements.txt` ở lần đầu (cần Internet để tải thư viện), sau đó mở Streamlit tại **http://localhost:8501**. Các lần sau tái sử dụng môi trường riêng. Không cần API Key SSI để xem dữ liệu thực đã lưu được phép chia sẻ. Nếu thiếu một trong ba tệp SSI bắt buộc, launcher báo thiếu dữ liệu; không tự chuyển sang dữ liệu giả lập. Chỉ chạy `--demo` trong bản sao sạch khi chủ đích thử dữ liệu giả lập. Mặc định launcher tắt kết nối API để tái lập kết quả offline; dữ liệu được đọc theo đường dẫn tương đối trong thư mục dự án, không phụ thuộc máy người thực hiện đồ án. Nhấn Ctrl+C để dừng.
 
 Nếu Linux chưa có mô-đun venv, cài gói Python venv phù hợp với bản phân phối. Nếu cần cài lại thư viện, thêm `--reinstall` vào lệnh launcher.
 
@@ -38,7 +38,14 @@ Trên máy đã có dữ liệu SSI của đồ án, dừng dashboard và chỉ 
 py scripts/package_exitplan.py --include-ssi-data
 ```
 
-File kết quả: `dist/ExitPlan_Submission.zip`. Gói chứa mã nguồn, tài liệu, ba tệp SSI bắt buộc (snapshot, danh mục, OHLCV), các kết quả SSI có sẵn được chọn lọc và manifest SHA-256. Không chứa API Key, Secret, token, .env, thư mục .git, .venv hoặc raw logs. Không tự tải lên GitHub. Giải nén ZIP sang một thư mục khác và thử launcher trước khi gửi.
+File kết quả: `dist/ExitPlan_Submission.zip`. Gói chứa mã nguồn, tài liệu, ba tệp SSI bắt buộc (snapshot, danh mục, OHLCV), các kết quả SSI có sẵn được chọn lọc và manifest SHA-256. Không chứa API Key, Secret, token, .env, thư mục .git, .venv hoặc raw logs. Không tự tải lên GitHub. Giải nén ZIP sang một thư mục khác, mở PowerShell tại thư mục chứa `run_exitplan.py`, bỏ biến môi trường SSI và thử launcher trước khi gửi:
+
+```powershell
+Remove-Item Env:SSI_API_KEY, Env:SSI_API_SECRET -ErrorAction SilentlyContinue
+py run_exitplan.py
+```
+
+Kiểm tra Tổng quan, nhập danh mục HPG 5.000 / VPB 4.000 / ACB 3.000, mục tiêu 100 triệu đồng, phí 0,15%, thuế 0,10%, λ = 0,5; xác nhận đủ bốn phương án A/B/C/P và xuất CSV. Dừng ứng dụng rồi chạy `.\.venv\Scripts\python.exe -m pytest -q` trong thư mục vừa giải nén. Nếu không được phép chia sẻ dữ liệu SSI, không dùng cờ `--include-ssi-data`. Chế độ `--demo` là dữ liệu giả lập riêng, không phải bản tái lập thực nghiệm SSI.
 
 ### Nếu chỉ tải mã nguồn từ GitHub
 
@@ -165,11 +172,13 @@ ADV20 sử dụng 20 phiên khối lượng giao dịch; Sigma20 sử dụng 20 
 
 ## 5. Kiểm chứng và tái lập kết quả
 
-Kiểm thử tự động:
+Kiểm thử tự động (sau khi launcher đã tạo `.venv`):
 
 ```powershell
-py -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q
 ```
+
+Trên macOS/Linux: `./.venv/bin/python -m pytest -q`. Kết quả log máy tác giả không thay thế việc kiểm tra chính gói ZIP trên môi trường người nhận.
 
 Phát lại phương án B trên sổ lệnh SSI đã lưu (phí và thuế dưới đây là giả định nghiên cứu):
 
@@ -203,7 +212,10 @@ Có thể bỏ `--online` để chỉ so khớp bản tin raw và snapshot đã 
 | Mã có snapshot | 483 |
 | Số ngày có sổ lệnh | 2 |
 | Dữ liệu OHLCV 1 phút (ACB, HPG, VPB) | 6.740 nến / 10 ngày giao dịch |
-| Kiểm thử tự động trước lần sửa chuẩn hóa | 139 bài đạt |
+| Kiểm thử tự động sau chuẩn hóa (log máy tác giả) | 144 bài đạt, 33 cảnh báo, 25,54 giây |
+| Replay cấu hình cơ sở | 99/226 thời điểm hợp lệ; 127 thiếu dữ liệu đồng bộ |
+| Kiểm chứng sau độ trễ 60 / 120 / 300 giây | 60 / 57 / 37 cặp hợp lệ; tỷ lệ đạt mục tiêu 100% trên các cặp này |
+| Phân tích độ nhạy λ / phí bán | 99 / 97 snapshot chung hợp lệ |
 
 Kết quả replay và so sánh phương án từ mô hình trước khi chuẩn hóa chỉ là mốc lịch sử, phải tính lại trước khi trích dẫn. Dữ liệu OHLCV 10 ngày không tương đương sổ lệnh WebSocket 10 ngày. Không coi tỷ lệ đạt mục tiêu tại thời điểm tối ưu là bằng chứng dự báo độc lập.
 
@@ -234,6 +246,6 @@ Luồng xử lý: **SSI REST/WebSocket → kiểm tra và chuẩn hóa → Parqu
 - Cập nhật WebSocket theo đợt, không phải bảng giá tick-by-tick liên tục; phụ thuộc quyền SSI, kết nối và chất lượng dữ liệu.
 - Hệ số quy đổi giá/khối lượng phải được đối chiếu với nguồn SSI. Mức phí và thuế là giả định người dùng nhập.
 - Không trộn dữ liệu thật và dữ liệu giả lập. Không tự dựng sổ lệnh từ OHLCV, không tự tạo dữ liệu thiếu.
-- Không chia sẻ dữ liệu thị trường ngoài phạm vi được cấp phép; không đưa API Key, Secret hoặc token vào mã nguồn.
+- Không chia sẻ dữ liệu thị trường ngoài phạm vi được cấp phép; đối chiếu [điều khoản FastConnect](https://developers.ssi.com.vn/en/term-condition) và thỏa thuận Market Data cụ thể. Cờ đóng gói không phải giấy phép phân phối. Không đưa API Key, Secret hoặc token vào mã nguồn.
 
 **Công cụ phân tích học thuật, không phải khuyến nghị đầu tư.**
