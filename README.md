@@ -112,10 +112,10 @@ Trên macOS/Linux: `./.venv/bin/python -m pytest -q`. Kết quả log máy tác 
 Phát lại phương án B trên sổ lệnh SSI đã lưu (phí và thuế dưới đây là giả định nghiên cứu):
 
 ```powershell
-py scripts/validate_recorded.py --holdings HPG:5000 VPB:4000 ACB:3000 --target 100000000 --fee 0.0015 --tax 0.001 --lambda-weight 0.5 --interval-seconds 60
+py scripts/validate_recorded.py --holdings HPG:5000 VPB:4000 ACB:3000 --target 100000000 --fee 0.0015 --tax 0.001 --lambda-weight 0.5 --interval-seconds 60 --through 2026-11-30 --out outputs/tables/replay_recheck
 ```
 
-Sao lưu kết quả replay cũ trước khi chạy lại vì script cập nhật tệp kết quả cùng tên. Replay chỉ sử dụng thời điểm có đủ sổ lệnh đồng bộ, không đo tỷ lệ khớp lệnh thật.
+Lệnh trên ghi kết quả vào thư mục riêng, chốt dữ liệu đến 30/11/2026 và lưu thời điểm chạy theo giờ Việt Nam. Replay chỉ sử dụng thời điểm có đủ sổ lệnh đồng bộ, không đo tỷ lệ khớp lệnh thật.
 
 **Kiểm chứng sau khi chuẩn hóa mô hình:**
 
@@ -124,6 +124,8 @@ py scripts/validate_robustness.py
 ```
 
 Script chạy trên toàn bộ snapshot SSI đã lưu; có thể thêm `--day 2026-11-30` để chỉ chọn một ngày. Tại mỗi thời điểm hợp lệ, tối ưu A/B/C/P, cố định lượng bán và đánh giá trên sổ lệnh quan sát đầu tiên từ t+60, t+120 hoặc t+300 giây đến thời điểm đó cộng 30 giây, trong cùng phiên. Không tái tối ưu lượng bán khi đánh giá độ trễ, không forward-fill. Báo riêng số cặp đủ dữ liệu, tỷ lệ lượng bán được độ sâu bao phủ, tiền ròng, thiếu hụt và tỷ lệ đạt mục tiêu sau độ trễ; không phải tỷ lệ khớp lệnh thật. Kiểm tra độ nhạy λ (0; 0,25; 0,5; 0,75; 1) và phí (0,05%; 0,15%; 0,30% với tham số mặc định). Xuất `robustness_*.csv`, `robustness_summary.json` và biểu đồ HTML từ kết quả thật. Các tỷ lệ trong CSV là dạng 0–1, trừ coverage_pct/coverage_mean_pct.
+
+**Kiểm tra bổ sung độ sâu và sức chịu đựng:** `py scripts/audit_depth_stress.py`. Script đọc bộ kết quả robustness đã lưu và snapshot tương ứng, đo tỷ lệ lượng bán phương án B được bao phủ ở mức bid tốt nhất, thử mục tiêu 230 và 250 triệu đồng trên cùng danh mục, tách trường hợp không đủ khả năng thanh lý khỏi lỗi solver. Kết quả mới được ghi vào `outputs/tables/depth_stress/`, không ghi đè kết quả chính. Chưa công bố số liệu kiểm chứng bổ sung cho đến khi thực sự chạy trên dữ liệu SSI cục bộ.
 
 **Đối chiếu đơn vị SSI (bên vận hành):**
 
