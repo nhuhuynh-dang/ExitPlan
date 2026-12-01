@@ -66,10 +66,12 @@ def page_header(key,accent,mode='Sáng'):
     }
     icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons.get(key,icons['overview'])+'</svg>'
     eyebrow='<div class="ep-eyebrow">'+escape(eye)+'</div>' if eye else ''
-    if key in ('overview','compare'):
+    if key in ('overview','compare','liquidity','ssi_history','data','validation','methods'):
+        header_icons={'overview':'monitoring','compare':'balance','liquidity':'bar_chart',
+                      'ssi_history':'show_chart','data':'database','validation':'verified','methods':'menu_book'}
         st.markdown('<div class="ep-overview-header'+(' ep-compare-header' if key=='compare' else '')+'"><div class="ep-overview-heading"><div>'
                     +eyebrow+'<h1>'+escape(title)+'</h1><p>'+escape(description)+'</p></div>'
-                    '<span class="ep-overview-header-icon material-symbols-rounded" aria-hidden="true">'+('balance' if key=='compare' else 'monitoring')+'</span>'
+                    '<span class="ep-overview-header-icon material-symbols-rounded" aria-hidden="true">'+header_icons[key]+'</span>'
                     '</div></div>',unsafe_allow_html=True)
         return
     if key=='planner':icon='<span class="material-symbols-rounded" aria-hidden="true">calculate</span>'
@@ -975,70 +977,77 @@ def liquidity(root,data,t):
     elif qstats is not None and ('data_kind' not in qstats or set(qstats['data_kind'])!=set(data['books']['data_kind'])):
         qstats=None
         st.warning('Bỏ ADV không cùng loại dữ liệu với sổ lệnh.')
-    part_threshold=st.slider('Ngưỡng cảnh báo tham gia so với ADV (%)',1,100,10,1)
-    holdings=st.session_state.get('ep_holdings',{})
-    plans=st.session_state.get('ep_plans',{})
-    strategy=st.session_state.get('ep_compare_view','B')
-    if strategy not in plans:strategy='B'
-    p=plans.get(strategy)
-    if p:
-        st.caption('Đang đánh giá phương án '+strategy+' · '+p['label']+
-                   '. Thay đổi phương án tại trang Kết quả & so sánh.')
-    else:
-        st.caption('Chưa tính phương án bán. Tỷ lệ tham gia và lượng bán chưa được xác định.')
-    sold_map={d['symbol']:d['sold'] for d in p['details']} if p else {}
-    adv={}
-    if qstats is not None and {'symbol','adv'}.issubset(qstats.columns):
-        adv=dict(zip(qstats['symbol'],qstats['adv']))
-    rows=[]; alerts=[]
-    quality_map=dict(zip(qstats['symbol'],qstats['quality_status'])) if qstats is not None and 'quality_status' in qstats else {}
-    for s,q in quotes.items():
-        depth=sum(v for _,v in q.bids)
-        qty=sold_map.get(s)
-        a=adv.get(s)
-        participation=qty/a if qty is not None and a is not None and pd.notna(a) and a>0 else None
-        spread=((q.ask1-q.bids[0][0])/((q.ask1+q.bids[0][0])/2)*10000
-                if q.ask1 is not None and q.bids and q.ask1>0 else None)
-        rows.append([s,fmt.shares(a),fmt.pct(participation),fmt.shares(depth),fmt.bps(spread),fmt.shares(qty)])
-        if data.get('use_ssi') and (a is None or pd.isna(a) or a<=0):
-            alerts.append(f"{s}: chưa tính được tỷ lệ tham gia ADV — "+HISTORY_STATUS.get(quality_map.get(s),'thiếu lịch sử hợp lệ'))
-        if qty is not None and qty>depth:alerts.append(f'{s}: khối lượng bán vượt độ sâu quan sát')
-        if participation is not None and participation*100>part_threshold:
-            alerts.append(f'{s}: tỷ lệ tham gia {fmt.pct(participation)} vượt ngưỡng {part_threshold}%')
-    sale_label='Dự kiến bán ('+strategy+')' if p else 'Dự kiến bán'
-    st.markdown(html_table(['Mã','ADV','Tỷ lệ tham gia π','Độ sâu 3 bid','Spread (bps)',sale_label],rows,numeric=(1,2,3,4,5),
-        tooltips={'ADV':'Khối lượng giao dịch bình quân theo ngày','Tỷ lệ tham gia π':'Lượng bán của phương án đang xem / ADV; không phải xác suất khớp'}),unsafe_allow_html=True)
-    for message in alerts:st.warning(message)
-    st.subheader('Độ sâu sổ lệnh theo mã')
-    plot(charts.depth_fig(quotes,t),'EP05_depth')
-    st.markdown(guide('Ba màu lần lượt biểu diễn khối lượng chờ mua tại ba mức giá.',
-      'Độ sâu đang hiển thị không bảo đảm tồn tại đến lúc lệnh thật tới sàn.'),unsafe_allow_html=True)
-    st.subheader('Khả năng thanh lý toàn bộ danh mục')
-    positions={s:held for s,held in holdings.items() if held>0}
-    if not positions:
-        st.caption('Nhập danh mục tại trang Lập phương án để đánh giá khả năng thanh lý toàn bộ.')
-    else:
-        range_rows=[]
-        missing=[]
-        for s,held in positions.items():
-            if s not in quotes:
-                missing.append(s)
-                continue
-            z=sell_preview(quotes[s],held,0.,0.)
-            if z['uncovered']:
-                range_rows.append([s,fmt.shares(z['uncovered']),fmt.vnd(z['bound_low']),fmt.vnd(z['bound_high'])])
-        if missing:
-            st.warning('Chưa đủ sổ lệnh để đánh giá: '+', '.join(sorted(missing))+'.')
-        if range_rows:
-            st.warning('Một số vị thế vượt độ sâu ba mức giá mua quan sát được.')
-            st.caption('Giá trị trước phí và thuế: cận thấp chỉ tính lượng được bao phủ; cận cao giả định phần thiếu bán ở giá gần nhất. Đây là kịch bản minh họa, không phải dự báo.')
-            st.markdown(html_table(['Mã','Vượt độ sâu','Cận thấp','Cận cao'],range_rows,numeric=(1,2,3)),unsafe_allow_html=True)
-        elif not missing:
-            st.success('Toàn bộ vị thế trong danh mục nằm trong độ sâu ba mức giá mua quan sát được.')
-            st.caption('Đánh giá theo snapshot hiện tại, chưa xét điều kiện lô bán và không bảo đảm khớp lệnh thực tế.')
-    if qstats is None:st.caption('Chưa có ADV để tính tỷ lệ tham gia.')
-    else:
-        st.download_button('Tải bảng thanh khoản CSV',fmt.csv_bom(qstats),'ExitPlan_liquidity.csv','text/csv',icon=':material/download:')
+    with st.container(key='ep_sup_liq_table'):
+        _overview_section('Đánh giá rủi ro theo cổ phiếu','fact_check')
+        part_threshold=st.slider('Ngưỡng cảnh báo tham gia so với ADV (%)',1,100,10,1)
+        holdings=st.session_state.get('ep_holdings',{})
+        plans=st.session_state.get('ep_plans',{})
+        strategy=st.session_state.get('ep_compare_view','B')
+        if strategy not in plans:strategy='B'
+        p=plans.get(strategy)
+        if p:
+            st.caption('Đang đánh giá phương án '+strategy+' · '+p['label']+
+                       '. Thay đổi phương án tại trang Kết quả & so sánh.')
+        else:
+            st.caption('Chưa tính phương án bán. Tỷ lệ tham gia và lượng bán chưa được xác định.')
+        sold_map={d['symbol']:d['sold'] for d in p['details']} if p else {}
+        adv={}
+        if qstats is not None and {'symbol','adv'}.issubset(qstats.columns):
+            adv=dict(zip(qstats['symbol'],qstats['adv']))
+        rows=[]; alerts=[]
+        quality_map=dict(zip(qstats['symbol'],qstats['quality_status'])) if qstats is not None and 'quality_status' in qstats else {}
+        for s,q in quotes.items():
+            depth=sum(v for _,v in q.bids)
+            qty=sold_map.get(s)
+            a=adv.get(s)
+            participation=qty/a if qty is not None and a is not None and pd.notna(a) and a>0 else None
+            spread=((q.ask1-q.bids[0][0])/((q.ask1+q.bids[0][0])/2)*10000
+                    if q.ask1 is not None and q.bids and q.ask1>0 else None)
+            rows.append([s,fmt.shares(a),fmt.pct(participation),fmt.shares(depth),fmt.bps(spread),fmt.shares(qty)])
+            if data.get('use_ssi') and (a is None or pd.isna(a) or a<=0):
+                alerts.append(f"{s}: chưa tính được tỷ lệ tham gia ADV — "+HISTORY_STATUS.get(quality_map.get(s),'thiếu lịch sử hợp lệ'))
+            if qty is not None and qty>depth:alerts.append(f'{s}: khối lượng bán vượt độ sâu quan sát')
+            if participation is not None and participation*100>part_threshold:
+                alerts.append(f'{s}: tỷ lệ tham gia {fmt.pct(participation)} vượt ngưỡng {part_threshold}%')
+        sale_label='Dự kiến bán ('+strategy+')' if p else 'Dự kiến bán'
+        st.markdown(html_table(['Mã','ADV','Tỷ lệ tham gia π','Độ sâu 3 bid','Spread (bps)',sale_label],rows,numeric=(1,2,3,4,5),
+            tooltips={'ADV':'Khối lượng giao dịch bình quân theo ngày','Tỷ lệ tham gia π':'Lượng bán của phương án đang xem / ADV; không phải xác suất khớp'}),unsafe_allow_html=True)
+        for message in alerts:st.warning(message)
+    with st.container(key='ep_sup_liq_chart'):
+        _overview_section("Độ sâu sổ lệnh theo mã","bar_chart")
+        fig=charts.depth_fig(quotes,t)
+        fig.update_layout(bargap=.45 if len(quotes)==1 else .28)
+        fig.update_traces(width=.42 if len(quotes)==1 else .64)
+        plot(fig,'EP05_depth')
+        st.markdown(guide('Ba màu lần lượt biểu diễn khối lượng chờ mua tại ba mức giá.',
+          'Độ sâu đang hiển thị không bảo đảm tồn tại đến lúc lệnh thật tới sàn.'),unsafe_allow_html=True)
+    with st.container(key='ep_sup_liq_capacity'):
+        _overview_section("Khả năng thanh lý toàn bộ danh mục","account_balance_wallet")
+        positions={s:held for s,held in holdings.items() if held>0}
+        if not positions:
+            st.caption('Nhập danh mục tại trang Lập phương án để đánh giá khả năng thanh lý toàn bộ.')
+        else:
+            range_rows=[]
+            missing=[]
+            for s,held in positions.items():
+                if s not in quotes:
+                    missing.append(s)
+                    continue
+                z=sell_preview(quotes[s],held,0.,0.)
+                if z['uncovered']:
+                    range_rows.append([s,fmt.shares(z['uncovered']),fmt.vnd(z['bound_low']),fmt.vnd(z['bound_high'])])
+            if missing:
+                st.warning('Chưa đủ sổ lệnh để đánh giá: '+', '.join(sorted(missing))+'.')
+            if range_rows:
+                st.warning('Một số vị thế vượt độ sâu ba mức giá mua quan sát được.')
+                st.caption('Giá trị trước phí và thuế: cận thấp chỉ tính lượng được bao phủ; cận cao giả định phần thiếu bán ở giá gần nhất. Đây là kịch bản minh họa, không phải dự báo.')
+                st.markdown(html_table(['Mã','Vượt độ sâu','Cận thấp','Cận cao'],range_rows,numeric=(1,2,3)),unsafe_allow_html=True)
+            elif not missing:
+                st.success('Toàn bộ vị thế trong danh mục nằm trong độ sâu ba mức giá mua quan sát được.')
+                st.caption('Đánh giá theo snapshot hiện tại, chưa xét điều kiện lô bán và không bảo đảm khớp lệnh thực tế.')
+        if qstats is None:st.caption('Chưa có ADV để tính tỷ lệ tham gia.')
+        else:
+            st.download_button('Tải bảng thanh khoản CSV',fmt.csv_bom(qstats),'ExitPlan_liquidity.csv','text/csv',icon=':material/download:')
 
 
 def ssi_history(root,data,t):
@@ -1071,41 +1080,47 @@ def ssi_history(root,data,t):
         labels={r.symbol:f'{r.symbol} · {r.name}' for r in catalog.itertuples()}
         draft=st.session_state.get('ep_draft_holdings',{})
         defaults=[s for s in draft if s in names][:5] or names[:1]
-        selected=st.multiselect('Tìm mã cổ phiếu',names,default=defaults,max_selections=12,
-            format_func=lambda s:labels.get(s,s),placeholder='Nhập mã hoặc tên doanh nghiệp',key='ep_price_search')
-        st.caption('Nguồn SSI · dữ liệu cuối ngày đã lưu')
-        if selected:_market_reference_fragment(root,selected)
+        with st.container(key='ep_sup_history_filter'):
+            _overview_section('Tra cứu cổ phiếu','search')
+            selected=st.multiselect('Tìm mã cổ phiếu',names,default=defaults,max_selections=12,
+                format_func=lambda s:labels.get(s,s),placeholder='Nhập mã hoặc tên doanh nghiệp',key='ep_price_search')
+            st.caption('Nguồn SSI · dữ liệu cuối ngày đã lưu')
+            if selected:_market_reference_fragment(root,selected)
         view=h[h['symbol'].isin(selected)].copy().sort_values(['symbol','tradingDate'])
         if view.empty:return st.info('Chọn ít nhất một mã để xem dữ liệu SSI.')
-        from plotly import graph_objects as go
-        f=go.Figure()
-        ssi_colors=[t['accent'],t['secondary'],t['tertiary'],'#E3AC55','#609CD8']
-        for i,(sym,g) in enumerate(view.groupby('symbol')):
-            f.add_trace(go.Scatter(x=g['tradingDate'],y=g['close'],mode='lines+markers',
-                                   line=dict(color=ssi_colors[i%len(ssi_colors)],width=2.7),
-                                   marker=dict(size=5),name=sym))
-        charts.layout(f,t,height=370,legend=True)
-        f.update_yaxes(title='Giá đóng cửa (theo đơn vị API)')
-        plot(f,'SSI_daily_close')
         st.markdown(cards_html([{'label':'Mã có dữ liệu','value':str(view['symbol'].nunique()),'note':'Từ file đã lưu'},
               {'label':'Số dòng OHLCV','value':fmt.num(len(view)),'note':'Theo ngày giao dịch'},
               {'label':'Ngày mới nhất','value':view['tradingDate'].max().strftime('%d/%m/%Y'),'note':'Không phải báo giá tức thời'}]),unsafe_allow_html=True)
+        with st.container(key='ep_sup_history_chart'):
+            _overview_section('Diễn biến giá đóng cửa','show_chart')
+            from plotly import graph_objects as go
+            f=go.Figure()
+            ssi_colors=[t['accent'],t['secondary'],t['tertiary'],'#E3AC55','#609CD8']
+            for i,(sym,g) in enumerate(view.groupby('symbol')):
+                f.add_trace(go.Scatter(x=g['tradingDate'],y=g['close'],mode='lines+markers',
+                                       line=dict(color=ssi_colors[i%len(ssi_colors)],width=2.7),
+                                       marker=dict(size=5),name=sym))
+            charts.layout(f,t,height=370,legend=True)
+            f.update_yaxes(title='Giá đóng cửa (theo đơn vị API)')
+            plot(f,'SSI_daily_close')
         if not h.empty:
             stats=_ssi_stats(root,allowed=allowed)
-            st.subheader('ADV 20 phiên và độ biến động')
-            if {'symbol','adv','sigma','n_sessions','asof_date','source','data_kind'}.issubset(stats.columns) and set(stats.source)=={'ssi_fastconnect_v3'} and set(stats.data_kind)=={'historical'}:
-                history_stats_table(stats[stats.symbol.isin(selected)],'ep_price_stats_page')
-                st.caption('ADV20 theo đơn vị API. Chỉ tính trên các phiên theo lịch 2026, không nội suy dữ liệu thiếu.')
-        st.subheader('Lịch sử giao dịch')
-        columns={'symbol':'Mã','tradingDate':'Ngày','open':'Mở cửa','high':'Cao nhất','low':'Thấp nhất','close':'Đóng cửa','volume':'Khối lượng'}
-        shown=view.sort_values(['tradingDate','symbol'],ascending=[False,True])[[k for k in columns if k in view]].copy()
-        shown['tradingDate']=shown.tradingDate.dt.strftime('%d/%m/%Y')
-        for k in ('open','high','low','close'):
-            if k in shown:shown[k]=shown[k].map(lambda v:fmt.num(v,2))
-        shown['volume']=shown.volume.map(fmt.num)
-        paged_table(shown.rename(columns=columns),'ep_price_history_page')
-        st.download_button('Tải lịch sử CSV',fmt.csv_bom(view),'ExitPlan_SSI_history.csv','text/csv',icon=':material/download:')
-        explain('Nguồn và đơn vị','Giá và khối lượng theo đơn vị gốc SSI; dữ liệu lịch sử không thay thế sổ lệnh để lập phương án.')
+            with st.container(key='ep_sup_history_adv'):
+                _overview_section("ADV 20 phiên và độ biến động","analytics")
+                if {'symbol','adv','sigma','n_sessions','asof_date','source','data_kind'}.issubset(stats.columns) and set(stats.source)=={'ssi_fastconnect_v3'} and set(stats.data_kind)=={'historical'}:
+                    history_stats_table(stats[stats.symbol.isin(selected)],'ep_price_stats_page')
+                    st.caption('ADV20 theo đơn vị API. Chỉ tính trên các phiên theo lịch 2026, không nội suy dữ liệu thiếu.')
+        with st.container(key='ep_sup_history_records'):
+            _overview_section("Lịch sử giao dịch","table_chart")
+            columns={'symbol':'Mã','tradingDate':'Ngày','open':'Mở cửa','high':'Cao nhất','low':'Thấp nhất','close':'Đóng cửa','volume':'Khối lượng'}
+            shown=view.sort_values(['tradingDate','symbol'],ascending=[False,True])[[k for k in columns if k in view]].copy()
+            shown['tradingDate']=shown.tradingDate.dt.strftime('%d/%m/%Y')
+            for k in ('open','high','low','close'):
+                if k in shown:shown[k]=shown[k].map(lambda v:fmt.num(v,2))
+            shown['volume']=shown.volume.map(fmt.num)
+            paged_table(shown.rename(columns=columns),'ep_price_history_page')
+            st.download_button('Tải lịch sử CSV',fmt.csv_bom(view),'ExitPlan_SSI_history.csv','text/csv',icon=':material/download:')
+            explain('Nguồn và đơn vị','Giá và khối lượng theo đơn vị gốc SSI; dữ liệu lịch sử không thay thế sổ lệnh để lập phương án.')
     except Exception as exc:st.error(f'Lỗi đọc dữ liệu SSI: {type(exc).__name__}: {exc}')
 
 
@@ -1115,11 +1130,12 @@ def data_page(root,data,t):
     b=data['books']
     if valid:
         duration=b['ts_vn'].max()-b['ts_vn'].min()
+        _overview_section('Dữ liệu tích lũy','database')
         st.markdown(cards_html([
             {'label':'Số ngày giao dịch đã lưu','value':fmt.num(b['ts_vn'].dt.date.nunique()),'note':'Theo ngày của snapshot (UTC+7)'},
             {'label':'Tổng bản ghi','value':fmt.num(len(b)),'note':'Trong file snapshot'},
             {'label':'Số mã','value':fmt.num(b['symbol'].nunique()),'note':'Được theo dõi'},
-            {'label':'Khoảng thời gian','value':fmt.num(duration.total_seconds()/3600,1)+' giờ','note':'Dữ liệu đã ghi'}
+            {'label':'Thời điểm quan sát','value':fmt.num(b.ts_vn.nunique()),'note':'Nhóm timestamp đã lưu'}
         ]),unsafe_allow_html=True)
 
     with st.expander('Danh mục cổ phiếu',expanded=False):
@@ -1136,121 +1152,119 @@ def data_page(root,data,t):
             cols={'symbol':'Mã','board':'Sàn','name':'Tên doanh nghiệp','icbName':'Ngành','lotSize':'Lô giao dịch'}
             paged_table(shown[[k for k in cols if k in shown]].rename(columns=cols),'ep_catalog_page')
             st.download_button('Tải danh mục CSV',fmt.csv_bom(shown),'ExitPlan_catalog.csv','text/csv')
-    st.subheader('Chất lượng dữ liệu')
-    if data.get('use_ssi'):
-        report=Path(root)/'outputs/tables/ssi_ws_quality.json'
-        if report.is_file():
-            qa=json.loads(report.read_text(encoding='utf-8'))
+    with st.container(key='ep_sup_data_quality'):
+        _overview_section("Chất lượng dữ liệu","fact_check")
+        if data.get('use_ssi'):
+            report=Path(root)/'outputs/tables/ssi_ws_quality.json'
+            if report.is_file():
+                qa=json.loads(report.read_text(encoding='utf-8'))
+                st.markdown(cards_html([
+                  {'label':'Bản tin đầu vào','value':fmt.num(qa.get('input'))},
+                  {'label':'Nhóm đồng bộ','value':fmt.num(qa.get('aligned_snapshots'))},
+                  {'label':'Quote lỗi','value':fmt.num(qa.get('invalid_quote',0))},
+                  {'label':'Trade lỗi','value':fmt.num(qa.get('invalid_trade',0))}
+                ]),unsafe_allow_html=True)
+                st.caption('Các thẻ trên chỉ thống kê đợt import gần nhất, không phải toàn bộ lịch sử. Thiếu nhóm đồng bộ không phải lệnh không khớp.')
+                if valid:
+                    st.caption('Khoảng thời gian giữa snapshot đầu và cuối: '+fmt.num(duration.total_seconds()/3600,1)+' giờ theo lịch, gồm cả ngoài phiên.')
+                st.caption('Báo cáo chất lượng chi tiết được lưu riêng trong thư mục kết quả kiểm chứng.')
+            else:st.info('Chưa có báo cáo chất lượng SSI.')
+        quality=data['quality']
+        if quality is None or quality.empty:
+            if not data.get('use_ssi'):st.info('Chưa có file chất lượng dữ liệu. Vui lòng chạy pipeline trước.')
+        else:
+            source=', '.join(sorted(map(str,quality['data_kind'].dropna().unique()))) if 'data_kind' in quality.columns else 'Chưa xác định'
+            count_col=next((c for c in ('records','rows','n_records','total_records','count') if c in quality.columns),None)
+            missing_cols=[c for c in quality.columns if c.startswith('missing_') and not c.endswith('_pct')]
+            duplicates_cols=[c for c in ('duplicates','invalid_rows','invalid') if c in quality.columns]
+            total=lambda cols: sum(pd.to_numeric(quality[c],errors='coerce').fillna(0).sum() for c in cols)
+            nr=pd.to_numeric(quality[count_col],errors='coerce').fillna(0).sum() if count_col else None
+            missing=total(missing_cols)
+            invalid=total(duplicates_cols)
             st.markdown(cards_html([
-              {'label':'Bản tin đầu vào','value':fmt.num(qa.get('input'))},
-              {'label':'Nhóm đồng bộ','value':fmt.num(qa.get('aligned_snapshots'))},
-              {'label':'Quote lỗi','value':fmt.num(qa.get('invalid_quote',0))},
-              {'label':'Trade lỗi','value':fmt.num(qa.get('invalid_trade',0))}
+                {'label':'Tổng bản ghi','value':fmt.num(nr) if nr is not None else '–','note':'Theo bảng kiểm tra'},
+                {'label':'Mã chứng khoán','value':fmt.num(quality['symbol'].nunique()) if 'symbol' in quality else '–','note':'Được kiểm tra'},
+                {'label':'Giá trị thiếu','value':fmt.num(missing) if missing_cols else '–','note':'Các trường dữ liệu nguồn'},
+                {'label':'Lỗi & trùng lặp','value':fmt.num(invalid) if duplicates_cols else '–','note':'Cần đối chiếu khi khác 0'}
             ]),unsafe_allow_html=True)
-            st.caption('Các thẻ trên chỉ thống kê đợt import gần nhất, không phải toàn bộ lịch sử. Thiếu nhóm đồng bộ không phải lệnh không khớp.')
-            st.markdown(cards_html([
-                {'label':'Snapshot tích lũy','value':fmt.num(len(b)) if valid else '–'},
-                {'label':'Nhóm thời điểm tích lũy','value':fmt.num(b.ts_vn.nunique()) if valid else '–'},
-                {'label':'Mã tích lũy','value':fmt.num(b.symbol.nunique()) if valid else '–'},
-                {'label':'Ngày giao dịch tích lũy','value':fmt.num(b.ts_vn.dt.date.nunique()) if valid else '–'}
-            ]),unsafe_allow_html=True)
-            st.caption('Báo cáo chất lượng chi tiết được lưu riêng trong thư mục kết quả kiểm chứng.')
-        else:st.info('Chưa có báo cáo chất lượng SSI.')
-    quality=data['quality']
-    if quality is None or quality.empty:
-        if not data.get('use_ssi'):st.info('Chưa có file chất lượng dữ liệu. Vui lòng chạy pipeline trước.')
-    else:
-        source=', '.join(sorted(map(str,quality['data_kind'].dropna().unique()))) if 'data_kind' in quality.columns else 'Chưa xác định'
-        count_col=next((c for c in ('records','rows','n_records','total_records','count') if c in quality.columns),None)
-        missing_cols=[c for c in quality.columns if c.startswith('missing_') and not c.endswith('_pct')]
-        duplicates_cols=[c for c in ('duplicates','invalid_rows','invalid') if c in quality.columns]
-        total=lambda cols: sum(pd.to_numeric(quality[c],errors='coerce').fillna(0).sum() for c in cols)
-        nr=pd.to_numeric(quality[count_col],errors='coerce').fillna(0).sum() if count_col else None
-        missing=total(missing_cols)
-        invalid=total(duplicates_cols)
-        st.markdown(cards_html([
-            {'label':'Tổng bản ghi','value':fmt.num(nr) if nr is not None else '–','note':'Theo bảng kiểm tra'},
-            {'label':'Mã chứng khoán','value':fmt.num(quality['symbol'].nunique()) if 'symbol' in quality else '–','note':'Được kiểm tra'},
-            {'label':'Giá trị thiếu','value':fmt.num(missing) if missing_cols else '–','note':'Các trường dữ liệu nguồn'},
-            {'label':'Lỗi & trùng lặp','value':fmt.num(invalid) if duplicates_cols else '–','note':'Cần đối chiếu khi khác 0'}
-        ]),unsafe_allow_html=True)
-        cols=[c for c in ('symbol',count_col,'missing_bid','duplicates','invalid_rows') if c and c in quality]
-        cols=list(dict.fromkeys(cols))
-        vn={'symbol':'Mã cổ phiếu','records':'Bản ghi','missing_bid':'Thiếu giá mua',
-            'duplicates':'Trùng lặp','invalid_rows':'Bản ghi lỗi','rows':'Bản ghi',
-            'n_records':'Bản ghi','total_records':'Bản ghi','count':'Bản ghi'}
-        if cols:
-            rows=[]
-            for _,r in quality.iterrows():
-                values=[]
-                for c in cols:
-                    v=r[c]
-                    values.append('–' if pd.isna(v) else str(v) if c=='symbol' else fmt.num(v))
-                good=all(pd.to_numeric(pd.Series([r.get(c,0)]),errors='coerce').fillna(0).iloc[0]==0 for c in ('missing_bid','duplicates','invalid_rows'))
-                rows.append(values+['Đạt' if good else 'Cần kiểm tra'])
-            st.markdown(
-                '<div class="ep-panel"><div class="ep-panel-title">Chi tiết theo mã cổ phiếu</div>'
-                '<div class="ep-panel-desc">Đối chiếu số bản ghi, dữ liệu thiếu và lỗi theo từng mã.</div>'
-                +html_table([vn.get(c,c) for c in cols]+['Đánh giá'],rows,
-                    numeric=tuple(i for i,c in enumerate(cols) if c!='symbol'),
-                    pills={len(cols):{'Đạt':'ok','Cần kiểm tra':'warn'}})
-                +'</div>',
-                unsafe_allow_html=True,
-            )
-        if 'synthetic' in source.lower():
-            st.warning('Dữ liệu GIẢ LẬP (synthetic) — không phải dữ liệu thị trường SSI thật.')
-        st.caption('Nguồn dữ liệu: '+source)
-        with st.expander('Chi tiết kỹ thuật · Dữ liệu gốc',expanded=False):
-            paged_table(quality,'ep_quality_raw_page')
+            cols=[c for c in ('symbol',count_col,'missing_bid','duplicates','invalid_rows') if c and c in quality]
+            cols=list(dict.fromkeys(cols))
+            vn={'symbol':'Mã cổ phiếu','records':'Bản ghi','missing_bid':'Thiếu giá mua',
+                'duplicates':'Trùng lặp','invalid_rows':'Bản ghi lỗi','rows':'Bản ghi',
+                'n_records':'Bản ghi','total_records':'Bản ghi','count':'Bản ghi'}
+            if cols:
+                rows=[]
+                for _,r in quality.iterrows():
+                    values=[]
+                    for c in cols:
+                        v=r[c]
+                        values.append('–' if pd.isna(v) else str(v) if c=='symbol' else fmt.num(v))
+                    good=all(pd.to_numeric(pd.Series([r.get(c,0)]),errors='coerce').fillna(0).iloc[0]==0 for c in ('missing_bid','duplicates','invalid_rows'))
+                    rows.append(values+['Đạt' if good else 'Cần kiểm tra'])
+                st.markdown(
+                    '<div class="ep-panel"><div class="ep-panel-title">Chi tiết theo mã cổ phiếu</div>'
+                    '<div class="ep-panel-desc">Đối chiếu số bản ghi, dữ liệu thiếu và lỗi theo từng mã.</div>'
+                    +html_table([vn.get(c,c) for c in cols]+['Đánh giá'],rows,
+                        numeric=tuple(i for i,c in enumerate(cols) if c!='symbol'),
+                        pills={len(cols):{'Đạt':'ok','Cần kiểm tra':'warn'}})
+                    +'</div>',
+                    unsafe_allow_html=True,
+                )
+            if 'synthetic' in source.lower():
+                st.warning('Dữ liệu GIẢ LẬP (synthetic) — không phải dữ liệu thị trường SSI thật.')
+            st.caption('Nguồn dữ liệu: '+source)
+            with st.expander('Chi tiết kỹ thuật · Dữ liệu gốc',expanded=False):
+                paged_table(quality,'ep_quality_raw_page')
 
-    st.subheader('Trạng thái kết nối dữ liệu')
-    from src.ingest.ssi_dashboard_live import operator_live_enabled
-    if operator_live_enabled():
-        st.caption('Dữ liệu SSI được cập nhật theo phiên. Theo dõi trạng thái tại thanh bên.')
-    else:
-        st.caption('Đang sử dụng dữ liệu đã lưu để phân tích.')
-    ssi_status=Path(root)/'outputs/tables/ssi_recorder_status.json'
-    status_file=ssi_status if ssi_status.is_file() or data.get('use_ssi') else Path(root)/'outputs/tables/recorder_status.json'
-    if status_file.exists():
-        try:
-            status=json.loads(status_file.read_text(encoding='utf-8'))
-            if not isinstance(status,dict):raise ValueError('Trạng thái phải là đối tượng JSON')
-            kind=str(status.get('data_kind','unknown'))
-            state=str(status.get('state',status.get('status','unknown')))
-            state_labels={'connecting':'Đang kết nối','connected_unverified_auth':'Socket đã mở','subscribed_no_data':'Đăng ký thành công · chưa có dữ liệu','receiving_stockinfo':'Đã nhận dữ liệu tại lần cập nhật','stopped':'Đã dừng · có bản tin','stopped_no_data':'Đã dừng · chưa có bản tin','connected':'Đã mở socket','recording':'Đã ghi dữ liệu tại lần cập nhật','error':'Lỗi kết nối'}
-            status_label='Giả lập' if kind=='synthetic' else state_labels.get(state,'Chưa xác nhận')
-            updated=str(status.get('last_update_vn',status.get('updated_at',status.get('timestamp','–'))))
-            channel=str(status.get('channel','–'))
-            records=status.get('records')
-            display_time=updated.replace('T',' ')[:25] if updated!='–' else updated
-            info=[
-                ('Nguồn dữ liệu','Giả lập (synthetic)' if kind=='synthetic' else kind),
-                ('Kênh ghi nhận',channel),
-                ('Cập nhật gần nhất',display_time),
-                ('Số bản ghi',fmt.num(records) if records is not None else '–'),
-            ]
-            info_html=''.join(
-                '<div class="ep-info-row"><span class="ep-info-key">'+escape(k)+'</span>'
-                '<span class="ep-info-val">'+escape(str(v))+'</span></div>' for k,v in info
-            )
-            st.markdown(
-                '<div class="ep-panel"><div class="ep-panel-title">Bộ thu thập dữ liệu thị trường'
-                ' <span class="ep-pill '+('warn' if kind=='synthetic' else 'ok' if state in ('connected','recording') else 'neutral')+'">'
-                +escape(status_label)+'</span></div>'
-                '<div class="ep-panel-desc">Nhật ký bộ ghi dòng lệnh; kết nối từ dashboard có trạng thái riêng tại thanh bên.</div>'
-                +info_html+'</div>',
-                unsafe_allow_html=True,
-            )
-            if kind=='synthetic':st.warning('Bộ ghi chỉ đang mô phỏng. Chưa có kết nối WebSocket thật.')
-        except (OSError,ValueError) as ex:
-            st.error(f'Tệp trạng thái không hợp lệ: {ex}')
-    else:
-        st.info('Chưa có nhật ký bộ ghi kèm theo bộ dữ liệu. Trạng thái cập nhật do bên vận hành quản lý.')
-    st.caption('Múi giờ Asia/Ho_Chi_Minh (UTC+7); dashboard hỗ trợ bộ thu thập SSI độc lập, hoặc đọc dữ liệu đã lưu.')
+    with st.container(key='ep_sup_data_connection'):
+        _overview_section("Trạng thái kết nối dữ liệu","hub")
+        from src.ingest.ssi_dashboard_live import operator_live_enabled
+        if operator_live_enabled():
+            st.caption('Dữ liệu SSI được cập nhật theo phiên. Theo dõi trạng thái tại thanh bên.')
+        else:
+            st.caption('Đang sử dụng dữ liệu đã lưu để phân tích.')
+        ssi_status=Path(root)/'outputs/tables/ssi_recorder_status.json'
+        status_file=ssi_status if ssi_status.is_file() or data.get('use_ssi') else Path(root)/'outputs/tables/recorder_status.json'
+        if status_file.exists():
+            try:
+                status=json.loads(status_file.read_text(encoding='utf-8'))
+                if not isinstance(status,dict):raise ValueError('Trạng thái phải là đối tượng JSON')
+                kind=str(status.get('data_kind','unknown'))
+                state=str(status.get('state',status.get('status','unknown')))
+                state_labels={'connecting':'Đang kết nối','connected_unverified_auth':'Socket đã mở','subscribed_no_data':'Đăng ký thành công · chưa có dữ liệu','receiving_stockinfo':'Đã nhận dữ liệu tại lần cập nhật','stopped':'Đã dừng · có bản tin','stopped_no_data':'Đã dừng · chưa có bản tin','connected':'Đã mở socket','recording':'Đã ghi dữ liệu tại lần cập nhật','error':'Lỗi kết nối'}
+                status_label='Giả lập' if kind=='synthetic' else state_labels.get(state,'Chưa xác nhận')
+                updated=str(status.get('last_update_vn',status.get('updated_at',status.get('timestamp','–'))))
+                channel=str(status.get('channel','–'))
+                records=status.get('records')
+                display_time=updated.replace('T',' ')[:25] if updated!='–' else updated
+                info=[
+                    ('Nguồn dữ liệu','Giả lập (synthetic)' if kind=='synthetic' else kind),
+                    ('Kênh ghi nhận',channel),
+                    ('Cập nhật gần nhất',display_time),
+                    ('Số bản ghi',fmt.num(records) if records is not None else '–'),
+                ]
+                info_html=''.join(
+                    '<div class="ep-info-row"><span class="ep-info-key">'+escape(k)+'</span>'
+                    '<span class="ep-info-val">'+escape(str(v))+'</span></div>' for k,v in info
+                )
+                st.markdown(
+                    '<div class="ep-panel"><div class="ep-panel-title">Bộ thu thập dữ liệu thị trường'
+                    ' <span class="ep-pill '+('warn' if kind=='synthetic' else 'ok' if state in ('connected','recording') else 'neutral')+'">'
+                    +escape(status_label)+'</span></div>'
+                    '<div class="ep-panel-desc">Nhật ký bộ ghi dòng lệnh; kết nối từ dashboard có trạng thái riêng tại thanh bên.</div>'
+                    +info_html+'</div>',
+                    unsafe_allow_html=True,
+                )
+                if kind=='synthetic':st.warning('Bộ ghi chỉ đang mô phỏng. Chưa có kết nối WebSocket thật.')
+            except (OSError,ValueError) as ex:
+                st.error(f'Tệp trạng thái không hợp lệ: {ex}')
+        else:
+            st.info('Chưa có nhật ký bộ ghi kèm theo bộ dữ liệu. Trạng thái cập nhật do bên vận hành quản lý.')
+        st.caption('Múi giờ Asia/Ho_Chi_Minh (UTC+7); dashboard hỗ trợ bộ thu thập SSI độc lập, hoặc đọc dữ liệu đã lưu.')
 
 
 def _render_test_results(folder):
-    st.subheader('Kiểm thử tự động')
+    _overview_section('Kiểm thử tự động','verified')
     path=folder/'test_results.xml'
     if path.is_file():
         from xml.etree import ElementTree
@@ -1294,53 +1308,54 @@ def _render_test_results(folder):
 def validation(root,data,t):
     source_labels(data)
     folder=Path(root)/'outputs/tables'
+    with st.container(key='ep_sup_validation_tests'):
+        _render_test_results(folder)
     files=sorted(folder.glob('validation_*_ssi.csv')) if data.get('use_ssi') else sorted(f for f in folder.glob('validation_*.csv') if not f.stem.endswith('_ssi'))
     if not files:
         st.info('Chưa có bảng kiểm chứng mô hình được lưu.')
-        _render_test_results(folder)
         return
-    st.markdown('**Bảng kiểm chứng**')
-    filenames=[f.name for f in files]
-    choice_key='ep_validation_choice'
-    if st.session_state.get(choice_key) not in filenames:
-        st.session_state[choice_key]=filenames[0]
-    if len(filenames)<=3:
-        # Với ít bảng kiểm chứng, dùng nút chọn thay cho native dropdown
-        # (dropdown portal của Streamlit không đồng bộ dark mode).
-        label_map={
-            'validation_replay.csv':'Phát lại dữ liệu',
-            'validation_replay_ssi.csv':'Phát lại dữ liệu SSI',
-            'validation_sensitivity.csv':'Độ nhạy tham số',
-        }
-        buttons=st.columns(len(filenames),gap='small')
-        for col,filename in zip(buttons,filenames):
-            with col:
-                if st.button(label_map.get(filename,filename.replace('validation_','').replace('.csv','')),
-                             key='ep_validation_'+filename,
-                             type='primary' if st.session_state[choice_key]==filename else 'secondary',
-                             use_container_width=True):
-                    st.session_state[choice_key]=filename
-        selections=st.session_state[choice_key]
-        st.caption('Đang xem: '+selections)
-    else:
-        selections=st.selectbox('Chọn tệp kiểm chứng',filenames,
-                                index=filenames.index(st.session_state[choice_key]))
-        st.session_state[choice_key]=selections
-    try:
-        df=pd.read_csv(folder/selections)
-        if 'data_kind' in df and (df['data_kind']=='synthetic').any():st.warning('⚠️ Bảng kiểm chứng GIẢ LẬP: chưa thể dùng làm bằng chứng ngoài mẫu.')
-        st.markdown(frame_table(df,max_rows=80),unsafe_allow_html=True)
-        if {'variable','value','net'}.issubset(df.columns):
-            st.subheader('Độ nhạy tham số (đã tính và lưu)')
-            plot(charts.sensitivity_fig(df,t),'EP06_sensitivity')
-        elif {'snapshot_ts','plan_id','net','hhi'}.issubset(df.columns):
-            st.subheader('Phát lại nhiều ảnh chụp')
-            x=df.copy(); x['snapshot_ts']=pd.to_datetime(x['snapshot_ts'],errors='coerce')
-            plot(charts.time_fig(x.rename(columns={'snapshot_ts':'ts_vn','plan_id':'symbol','net':'closePrice'}),t),'EP07_replay')
-        else:st.caption('Không có dữ liệu phù hợp để tạo biểu đồ từ bảng này; chỉ hiển thị giá trị được lưu.')
-    except Exception as ex:st.error(f'Không đọc được {selections}: {ex}')
-    st.caption('Kết quả kiểm chứng cần dùng dữ liệu thật và công bố mẫu/tần suất trước khi kết luận mô hình ổn định.')
-    _render_test_results(folder)
+    with st.container(key='ep_sup_validation_results'):
+        _overview_section("Kết quả kiểm chứng mô hình","query_stats")
+        filenames=[f.name for f in files]
+        choice_key='ep_validation_choice'
+        if st.session_state.get(choice_key) not in filenames:
+            st.session_state[choice_key]=filenames[0]
+        if len(filenames)<=3:
+            # Với ít bảng kiểm chứng, dùng nút chọn thay cho native dropdown
+            # (dropdown portal của Streamlit không đồng bộ dark mode).
+            label_map={
+                'validation_replay.csv':'Phát lại dữ liệu',
+                'validation_replay_ssi.csv':'Phát lại dữ liệu SSI',
+                'validation_sensitivity.csv':'Độ nhạy tham số',
+            }
+            buttons=st.columns(len(filenames),gap='small')
+            for col,filename in zip(buttons,filenames):
+                with col:
+                    if st.button(label_map.get(filename,filename.replace('validation_','').replace('.csv','')),
+                                 key='ep_validation_'+filename,
+                                 type='primary' if st.session_state[choice_key]==filename else 'secondary',
+                                 use_container_width=True):
+                        st.session_state[choice_key]=filename
+            selections=st.session_state[choice_key]
+            st.caption('Đang xem: '+selections)
+        else:
+            selections=st.selectbox('Chọn tệp kiểm chứng',filenames,
+                                    index=filenames.index(st.session_state[choice_key]))
+            st.session_state[choice_key]=selections
+        try:
+            df=pd.read_csv(folder/selections)
+            if 'data_kind' in df and (df['data_kind']=='synthetic').any():st.warning('⚠️ Bảng kiểm chứng GIẢ LẬP: chưa thể dùng làm bằng chứng ngoài mẫu.')
+            st.markdown(frame_table(df,max_rows=80),unsafe_allow_html=True)
+            if {'variable','value','net'}.issubset(df.columns):
+                _overview_section('Độ nhạy tham số (đã tính và lưu)','show_chart')
+                plot(charts.sensitivity_fig(df,t),'EP06_sensitivity')
+            elif {'snapshot_ts','plan_id','net','hhi'}.issubset(df.columns):
+                _overview_section('Phát lại nhiều snapshot','timeline')
+                x=df.copy(); x['snapshot_ts']=pd.to_datetime(x['snapshot_ts'],errors='coerce')
+                plot(charts.time_fig(x.rename(columns={'snapshot_ts':'ts_vn','plan_id':'symbol','net':'closePrice'}),t),'EP07_replay')
+            else:st.caption('Không có dữ liệu phù hợp để tạo biểu đồ từ bảng này; chỉ hiển thị giá trị được lưu.')
+        except Exception as ex:st.error(f'Không đọc được {selections}: {ex}')
+        st.caption('Kết quả kiểm chứng cần dùng dữ liệu thật và công bố mẫu/tần suất trước khi kết luận mô hình ổn định.')
 
 
 def methods(root,data,t):
@@ -1366,60 +1381,63 @@ def methods(root,data,t):
         '<p>'+escape(body)+'</p></article>'
         for title,body in definitions
     )
-    st.markdown('<div class="ep-method-grid">'+method_cards+'</div>',unsafe_allow_html=True)
+    with st.container(key='ep_sup_method_model'):
+        _overview_section('Phương pháp tài chính','menu_book')
+        st.markdown('<div class="ep-method-grid">'+method_cards+'</div>',unsafe_allow_html=True)
 
-    st.subheader('Thiết lập & giới hạn mô hình')
-    st.caption('Thông số vận hành được lưu trong file cấu hình để tái lập kết quả; không phải báo giá hay dữ liệu thị trường trực tiếp.')
+    with st.container(key='ep_sup_method_settings'):
+        _overview_section("Thiết lập & giới hạn mô hình","tune")
+        st.caption('Thông số vận hành được lưu trong file cấu hình để tái lập kết quả; không phải báo giá hay dữ liệu thị trường trực tiếp.')
 
-    if config:
-        def show_number(key,suffix='',digits=0):
-            v=config.get(key)
-            return fmt.num(v,digits)+suffix if isinstance(v,(int,float)) and not isinstance(v,bool) else 'Chưa thiết lập'
+        if config:
+            def show_number(key,suffix='',digits=0):
+                v=config.get(key)
+                return fmt.num(v,digits)+suffix if isinstance(v,(int,float)) and not isinstance(v,bool) else 'Chưa thiết lập'
 
-        st.markdown(cards_html([
-            {'label':'Quy mô lô giao dịch','value':show_number('lot_size',' CP'),'note':'Số cổ phiếu trong một lô'},
-            {'label':'Độ sâu sổ lệnh','value':show_number('observed_book_levels',' mức'),'note':'Số mức giá mua dùng để phân tích'},
-            {'label':'Số mã tối đa','value':show_number('maximum_assets_mvp',' mã'),'note':'Giới hạn khai báo cho phiên bản MVP'},
-            {'label':'Ngưỡng tham gia ADV','value':show_number('participation_threshold_pct_default','%'),'note':'Ngưỡng cảnh báo mặc định'}
-        ]),unsafe_allow_html=True)
+            st.markdown(cards_html([
+                {'label':'Quy mô lô giao dịch','value':show_number('lot_size',' CP'),'note':'Số cổ phiếu trong một lô'},
+                {'label':'Độ sâu sổ lệnh','value':show_number('observed_book_levels',' mức'),'note':'Số mức giá mua dùng để phân tích'},
+                {'label':'Số mã tối đa','value':show_number('maximum_assets_mvp',' mã'),'note':'Giới hạn khai báo cho phiên bản MVP'},
+                {'label':'Ngưỡng tham gia ADV','value':show_number('participation_threshold_pct_default','%'),'note':'Ngưỡng cảnh báo mặc định'}
+            ]),unsafe_allow_html=True)
 
-        params=st.session_state.get('ep_params',{})
-        def setting_row(label,value,description):
-            return (
-                '<div class="ep-setting-row">'
-                '<div><div class="ep-setting-name">'+escape(label)+'</div>'
-                '<div class="ep-setting-description">'+escape(description)+'</div></div>'
-                '<span class="ep-pill neutral">'+escape(value)+'</span></div>'
+            params=st.session_state.get('ep_params',{})
+            def setting_row(label,value,description):
+                return (
+                    '<div class="ep-setting-row">'
+                    '<div><div class="ep-setting-name">'+escape(label)+'</div>'
+                    '<div class="ep-setting-description">'+escape(description)+'</div></div>'
+                    '<span class="ep-pill neutral">'+escape(value)+'</span></div>'
+                )
+
+            fee_text=fmt.pct(params['fee']) if params.get('fee') is not None else 'Nhập khi lập phương án'
+            tax_text=fmt.pct(params['tax']) if params.get('tax') is not None else 'Nhập khi lập phương án'
+            cost_note=('Phí và thuế của phương án đã tính gần nhất; có thể thay đổi tại trang Lập phương án.'
+                       if params else 'Phí và thuế do người dùng nhập tại trang Lập phương án, mặc định 0%. Cần kiểm tra trước khi tính.')
+            st.markdown(
+                '<div class="ep-panel">'
+                '<div class="ep-panel-title">Các giả định chi phí</div>'
+                '<div class="ep-panel-desc">'+escape(cost_note)+'</div>'
+                + setting_row('Phí giao dịch',fee_text,'Tỷ lệ phí bán giả định')
+                + setting_row('Thuế và chi phí khác',tax_text,'Tỷ lệ thuế và chi phí khác giả định')
+                + setting_row('Tác động giá động','Không áp dụng','Mô hình mô phỏng chi phí từ ba mức giá mua quan sát, không ước lượng thêm tác động giá động.')
+                +'</div>',
+                unsafe_allow_html=True
             )
-
-        fee_text=fmt.pct(params['fee']) if params.get('fee') is not None else 'Nhập khi lập phương án'
-        tax_text=fmt.pct(params['tax']) if params.get('tax') is not None else 'Nhập khi lập phương án'
-        cost_note=('Phí và thuế của phương án đã tính gần nhất; có thể thay đổi tại trang Lập phương án.'
-                   if params else 'Phí và thuế do người dùng nhập tại trang Lập phương án, mặc định 0%. Cần kiểm tra trước khi tính.')
-        st.markdown(
-            '<div class="ep-panel">'
-            '<div class="ep-panel-title">Các giả định chi phí</div>'
-            '<div class="ep-panel-desc">'+escape(cost_note)+'</div>'
-            + setting_row('Phí giao dịch',fee_text,'Tỷ lệ phí bán giả định')
-            + setting_row('Thuế và chi phí khác',tax_text,'Tỷ lệ thuế và chi phí khác giả định')
-            + setting_row('Tác động giá động','Không áp dụng','Mô hình mô phỏng chi phí từ ba mức giá mua quan sát, không ước lượng thêm tác động giá động.')
-            +'</div>',
-            unsafe_allow_html=True
-        )
-        timezone=config.get('timezone')
-        source=config.get('data_source')
-        st.markdown(
-            '<div class="ep-panel"><div class="ep-panel-title">Thông tin nguồn & thời gian</div>'
-            '<div class="ep-info-row"><span class="ep-info-key">Múi giờ</span><span class="ep-info-val">'
-            +escape(str(timezone) if timezone else 'Chưa xác định')+'</span></div>'
-            '<div class="ep-info-row"><span class="ep-info-key">Nguồn khai báo trong cấu hình</span><span class="ep-info-val">'
-            +escape(str(source) if source else 'Chưa xác định')+'</span></div>'
-            '</div>',
-            unsafe_allow_html=True
-        )
-        st.info('SSI REST đã được kiểm tra trên tài khoản người dùng; kết quả sổ lệnh chỉ dùng file SSI được chuẩn hóa. Dữ liệu đã ghi không đồng nghĩa đang kết nối trực tuyến.')
-    else:
-        st.info('Chưa có thông số để hiển thị. Kiểm tra file config.json.')
+            timezone=config.get('timezone')
+            source=config.get('data_source')
+            st.markdown(
+                '<div class="ep-panel"><div class="ep-panel-title">Thông tin nguồn & thời gian</div>'
+                '<div class="ep-info-row"><span class="ep-info-key">Múi giờ</span><span class="ep-info-val">'
+                +escape(str(timezone) if timezone else 'Chưa xác định')+'</span></div>'
+                '<div class="ep-info-row"><span class="ep-info-key">Nguồn khai báo trong cấu hình</span><span class="ep-info-val">'
+                +escape(str(source) if source else 'Chưa xác định')+'</span></div>'
+                '</div>',
+                unsafe_allow_html=True
+            )
+            st.info('SSI REST đã được kiểm tra trên tài khoản người dùng; kết quả sổ lệnh chỉ dùng file SSI được chuẩn hóa. Dữ liệu đã ghi không đồng nghĩa đang kết nối trực tuyến.')
+        else:
+            st.info('Chưa có thông số để hiển thị. Kiểm tra file config.json.')
 
     st.warning('Ứng dụng không đặt lệnh thật và không đưa ra khuyến nghị đầu tư. Chi phí và khả năng khớp chỉ là ước tính theo dữ liệu sổ lệnh được cung cấp.')
 
@@ -1459,6 +1477,9 @@ def render_page(page,root,cfg):
             def refresh_overview():
                 overview(root,load(root),t)
             refresh_overview()
+        elif page in ('liquidity','ssi_history','data','validation','methods'):
+            with st.container(key='ep_support_body'):
+                FUNCTIONS[page](root,load(root),t)
         else:
             FUNCTIONS[page](root,load(root),t)
     except Exception as ex:
