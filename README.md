@@ -26,7 +26,7 @@ py run_exitplan.py
 python3 run_exitplan.py
 ```
 
-Launcher tự tạo môi trường `.venv` và cài các thư viện từ `requirements.txt` ở lần đầu (cần Internet để tải thư viện), sau đó mở Streamlit tại **http://localhost:8501**. Các lần sau tái sử dụng môi trường riêng. Không cần API Key SSI để xem dữ liệu thực đã lưu được phép chia sẻ. Nếu thiếu một trong ba tệp SSI bắt buộc, launcher báo thiếu dữ liệu; không tự chuyển sang dữ liệu giả lập. Chỉ chạy `--demo` trong bản sao sạch khi chủ đích thử dữ liệu giả lập. Mặc định launcher tắt kết nối API để tái lập kết quả offline; dữ liệu được đọc theo đường dẫn tương đối trong thư mục dự án, không phụ thuộc máy người thực hiện đồ án. Nhấn Ctrl+C để dừng.
+Launcher tự tạo môi trường `.venv` và cài các thư viện từ `requirements.txt` ở lần đầu (cần Internet để tải thư viện), sau đó mở Streamlit tại **http://localhost:8501**. Các lần sau tái sử dụng môi trường riêng. Không cần API Key SSI để phân tích dữ liệu đã lưu trong bản nghiên cứu có đủ dữ liệu. Việc gửi dữ liệu thật cho người nhận chỉ thực hiện sau khi xác nhận quyền chia sẻ. Nếu thiếu một trong ba tệp SSI bắt buộc, launcher báo thiếu dữ liệu; không tự chuyển sang dữ liệu giả lập. Chỉ chạy `--demo` trong bản sao sạch khi chủ đích thử dữ liệu giả lập. Mặc định launcher tắt kết nối API để tái lập kết quả offline; dữ liệu được đọc theo đường dẫn tương đối trong thư mục dự án, không phụ thuộc máy người thực hiện đồ án. Nhấn Ctrl+C để dừng.
 
 Nếu Linux chưa có mô-đun venv, cài gói Python venv phù hợp với bản phân phối. Nếu cần cài lại thư viện, thêm `--reinstall` vào lệnh launcher.
 
@@ -37,7 +37,7 @@ git clone https://github.com/nhuhuynh-dang/ExitPlan.git
 cd ExitPlan
 ```
 
-GitHub không chứa đầy đủ dữ liệu SSI cục bộ. Để chạy bằng dữ liệu thực, dùng gói nghiên cứu được phép chia sẻ do bên vận hành chuẩn bị. Người dùng không cần tự khởi tạo SSI. Ba tệp tối thiểu là:
+GitHub không chứa đầy đủ dữ liệu SSI cục bộ. Để chạy bằng dữ liệu thực, dùng gói nghiên cứu do bên vận hành chuẩn bị cho mục đích chấm bài, nếu quyền chia sẻ dữ liệu đã được xác nhận. Người dùng không cần tự khởi tạo SSI. Ba tệp tối thiểu là:
 
 | Tệp | Vai trò |
 | --- | --- |
@@ -80,65 +80,11 @@ Ví dụ dùng thử (giả định, không phải danh mục khuyến nghị):
 
 Chỉ chọn các mã có snapshot chung hợp lệ. Nếu nút tính bị khóa, kiểm tra số lượng nắm giữ, độ sâu sổ lệnh và điều kiện bán theo lô 100 CP. Nếu mục tiêu vượt khả năng thanh lý, hệ thống báo thiếu hụt thay vì giả định bán được ngoài nguồn lực hiện có.
 
-## 3. Hạ tầng dữ liệu SSI (chỉ dành cho bên vận hành)
+## 3. Hạ tầng dữ liệu SSI
 
-Người dùng và giảng viên bỏ qua toàn bộ mục này. Bên vận hành quản lý quyền **Market Data chỉ đọc**, cấu hình khóa ở backend và cung cấp dữ liệu đã xử lý theo phạm vi được phép. Với bản ZIP, mọi phép tính chạy cục bộ trên dữ liệu đã lưu; dữ liệu không tự cập nhật nếu không có hạ tầng kết nối.
+ExitPlan sử dụng SSI FastConnect V3 (Market Data, chỉ đọc). Bản chạy cục bộ đọc dữ liệu đã lưu; cập nhật trực tuyến chỉ dành cho bên vận hành có thông tin xác thực và quyền phù hợp. Bản ZIP không tự đồng bộ với máy tác giả.
 
-Nếu triển khai dịch vụ trực tuyến, Streamlit có thể phục vụ nhiều người dùng qua một máy chủ quản lý tập trung. Máy chủ nhận dữ liệu từ SSI và người dùng chỉ truy cập giao diện qua trình duyệt, không nhập khóa riêng. Cần xác nhận quyền cung cấp dữ liệu cho người dùng, triển khai HTTPS và kiểm soát truy cập trước khi công bố. Phiên bản đồ án hiện tại chưa triển khai máy chủ công khai.
-
-### Cấu hình bảo mật
-
-Trên máy của bên vận hành, trong cùng cửa sổ PowerShell dùng để chạy backend:
-
-```powershell
-$env:SSI_API_KEY = "KEY_DO_SSI_CAP"
-$env:SSI_API_SECRET = "SECRET_DO_SSI_CAP"
-py scripts/ssi_v3_sync.py --check
-```
-
-Thay giá trị minh họa bằng khóa của chính người vận hành. Không đưa khóa, secret hoặc token lên GitHub, báo cáo hoặc video demo.
-
-### Khởi tạo kho dữ liệu SSI nếu chưa có
-
-Chạy khi ứng dụng đã dừng:
-
-```powershell
-py scripts/ssi_v3_sync.py --catalog
-py scripts/record_ssi_v3_ws.py --all-market --minutes 5 --max-mb 64
-```
-
-Bộ ghi cần được chạy trong khung thu thập của thị trường. Sau khi nhận quote/trade thật, đối chiếu đơn vị giá và khối lượng với SSI, rồi import file vừa ghi. Ví dụ dưới đây sử dụng hệ số 1 như cấu hình bộ dữ liệu nghiên cứu đã quan sát; phải kiểm tra lại trước khi áp dụng cho nguồn mới:
-
-```powershell
-py scripts/import_ssi_ws.py --all-market --append --input data/raw/ssi_ws/TEN_FILE_THUC_TE.jsonl --quote-price-factor 1 --trade-price-factor 1 --volume-factor 1 --history-volume-factor 1
-```
-
-Thay `TEN_FILE_THUC_TE.jsonl` bằng tên file do bộ ghi tạo. Import toàn thị trường giới hạn 128 MiB đầu vào mỗi lượt; chia file lớn theo ranh giới dòng JSONL và giữ bản gốc. Dùng `--append` để tích lũy thay vì thay thế snapshot.
-
-Bổ sung OHLCV ngày còn thiếu (ví dụ cho dữ liệu ngày 27/11/2026):
-
-```powershell
-py scripts/ssi_market_history.py --missing-book-history --strict-calendar --from-date 01/09/2026 --to-date 26/11/2026 --dry-run
-py scripts/ssi_market_history.py --missing-book-history --strict-calendar --from-date 01/09/2026 --to-date 26/11/2026 --delay 2
-```
-
-Điều chỉnh khoảng ngày theo ngày snapshot cần phân tích. Nếu token hết hạn, chạy lại script cùng khoảng ngày để tiếp tục từ checkpoint. Không tự nội suy phiên bị thiếu.
-
-### Bật chế độ cập nhật tự động
-
-Chỉ bên vận hành thực hiện sau khi có danh mục và snapshot SSI hợp lệ cùng hệ số quy đổi đã lưu:
-
-```powershell
-$env:EXITPLAN_SSI_AUTO = "1"
-py -m streamlit run src/app/app.py
-```
-
-- Trong khung thu thập 09:15–11:30 và 13:00–14:30 (UTC+7), hệ thống tự nhận bản tin SSI, chuẩn hóa và tích lũy snapshot theo đợt khoảng 60 giây.
-- Nghỉ trưa và giai đoạn đầu/cuối phiên sử dụng snapshot gần nhất. Sau 15:15 hoặc ngoài ngày giao dịch, hệ thống bổ sung OHLCV của ngày giao dịch hoàn thành gần nhất; nếu SSI chưa có dữ liệu mới, ghi rõ ngày dữ liệu hiện có.
-- Giá đóng cửa chỉ dùng làm tham chiếu, không thay thế sổ lệnh dùng cho mô phỏng thanh lý. Phương án đã tính được gắn với snapshot gốc.
-- Không chạy bộ ghi thủ công đồng thời với bộ ghi tự động của dashboard. Chế độ tự động hiện sử dụng lịch năm 2026. Đã ghi nhận nhận và tích lũy dữ liệu phiên 30/11/2026 trên máy tác giả; không đồng nghĩa với kiểm chứng mọi tình huống mất kết nối.
-
-Chi tiết vận hành: [SSI tự động trong ExitPlan](docs/SSI_DASHBOARD_LIVE.md). Tài liệu API: [SSI Developer Portal](https://developers.ssi.com.vn/).
+Chi tiết: [Hướng dẫn vận hành SSI](docs/SSI_OPERATOR_GUIDE.md) · [Cơ chế cập nhật tự động](docs/SSI_DASHBOARD_LIVE.md).
 
 ## 4. Phương pháp và chức năng chính
 
@@ -196,11 +142,11 @@ Có thể bỏ `--online` để chỉ so khớp bản tin raw và snapshot đã 
 | Số ngày có sổ lệnh | 2 |
 | Dữ liệu OHLCV 1 phút (ACB, HPG, VPB) | 6.740 nến / 10 ngày giao dịch |
 | Kiểm thử tự động sau chuẩn hóa (log máy tác giả) | 144 bài đạt, 33 cảnh báo, 25,54 giây |
-| Replay cấu hình cơ sở | 99/226 thời điểm hợp lệ; 127 thiếu dữ liệu đồng bộ |
+| Kiểm chứng cấu hình cơ sở sau chuẩn hóa (`validate_robustness.py`, `payoff_minmax_v1`; dữ liệu 27 và 30/11/2026) | 99/226 thời điểm hợp lệ; 127 thiếu dữ liệu đồng bộ |
 | Kiểm chứng sau độ trễ 60 / 120 / 300 giây | 60 / 57 / 37 cặp hợp lệ; tỷ lệ đạt mục tiêu 100% trên các cặp này |
 | Phân tích độ nhạy λ / phí bán | 99 / 97 snapshot chung hợp lệ |
 
-Kết quả replay và so sánh phương án từ mô hình trước khi chuẩn hóa chỉ là mốc lịch sử, phải tính lại trước khi trích dẫn. Dữ liệu OHLCV 10 ngày không tương đương sổ lệnh WebSocket 10 ngày. Không coi tỷ lệ đạt mục tiêu tại thời điểm tối ưu là bằng chứng dự báo độc lập.
+Các số liệu trong bảng trên là kết quả sau chuẩn hóa, lấy từ lần kiểm chứng trên tập dữ liệu chốt ngày 30/11/2026. Các tệp replay cũ (nếu còn) chỉ là kết quả lịch sử; không dùng thay cho `robustness_*.csv` hoặc kết quả replay có `model_version=payoff_minmax_v1`. Chỉ 60/99, 57/99 và 37/99 thời điểm có cặp kiểm chứng tương ứng với độ trễ 60, 120 và 300 giây. Tỷ lệ đạt 100% có điều kiện trên các cặp hợp lệ, không phải trên toàn bộ 226 thời điểm và không phải xác suất khớp lệnh. Danh mục thử nghiệm có ba mã thanh khoản tương đối cao; cần kiểm tra tỷ lệ lượng bán được bao phủ ở bid 1 và thử mục tiêu lớn hơn trước khi khái quát. Dữ liệu OHLCV 10 ngày không tương đương sổ lệnh WebSocket 10 ngày. Không coi tỷ lệ đạt mục tiêu tại thời điểm tối ưu là bằng chứng dự báo độc lập.
 
 ## 6. Cấu trúc dự án
 
