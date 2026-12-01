@@ -915,10 +915,17 @@ def compare(root,data,t):
         plot(charts.compare_style(charts.waterfall_fig(p,t),t,wide=True),'EP04_cost_waterfall')
         st.markdown(guide('Mốc đầu là giá trị lượng bán theo giá gần nhất; cộng hoặc trừ chênh lệch giá khớp mô phỏng, rồi trừ phí và thuế. Chênh lệch này có dấu, khác chi phí thanh khoản không âm trong mô hình.',
             'Tiền ròng chỉ áp dụng với lượng bán nằm trong ba mức mua đang quan sát.'),unsafe_allow_html=True)
-    detail=pd.DataFrame(p['details']).rename(columns={'symbol':'Mã','held':'Nắm giữ','sold':'Bán','remaining':'Còn lại','net':'Tiền ròng','visible_depth':'Độ sâu ba mức','uncovered':'Chưa bao phủ'})
     with st.container(key='ep_compare_detail'):
         _overview_section('Chi tiết thanh lý theo cổ phiếu','list_alt')
-        st.markdown(frame_table(detail[['Mã','Nắm giữ','Bán','Còn lại','Độ sâu ba mức','Tiền ròng']]),unsafe_allow_html=True)
+        columns_detail=['Mã','Nắm giữ (CP)','Bán (CP)','Còn lại (CP)','Độ sâu ba mức (CP)','Tiền ròng (đồng)']
+        detail_rows=[]
+        for d in p['details']:
+            net=d['net']
+            detail_rows.append([d['symbol'],fmt.num(d['held']),fmt.num(d['sold']),
+                fmt.num(d['remaining']),fmt.num(d['visible_depth']),
+                fmt.num(net,2 if float(net)%1 else 0)])
+        st.caption('Đang xem phương án '+selected+' · '+p['label'])
+        st.markdown(html_table(columns_detail,detail_rows,numeric=(1,2,3,4,5)),unsafe_allow_html=True)
     explain('Các cột phương án','**HHI** = Σ(tỷ trọng giá trị còn lại)². **Chi phí bps** = (chi phí thanh khoản/doanh số khớp mô phỏng) × 10.000. **A/B/C/P** là tối ưu hóa theo các hàm mục tiêu khác nhau; không được hiểu là khuyến nghị mua bán.')
     with st.expander('Xuất kết quả CSV',icon=':material/download:'):
         downloads(root,data,t,show_source=False,include_liquidity=False)
@@ -970,7 +977,15 @@ def liquidity(root,data,t):
         st.warning('Bỏ ADV không cùng loại dữ liệu với sổ lệnh.')
     part_threshold=st.slider('Ngưỡng cảnh báo tham gia so với ADV (%)',1,100,10,1)
     holdings=st.session_state.get('ep_holdings',{})
-    p=st.session_state.get('ep_plans',{}).get('B')
+    plans=st.session_state.get('ep_plans',{})
+    strategy=st.session_state.get('ep_compare_view','B')
+    if strategy not in plans:strategy='B'
+    p=plans.get(strategy)
+    if p:
+        st.caption('Đang đánh giá phương án '+strategy+' · '+p['label']+
+                   '. Thay đổi phương án tại trang Kết quả & so sánh.')
+    else:
+        st.caption('Chưa tính phương án bán. Tỷ lệ tham gia và lượng bán chưa được xác định.')
     sold_map={d['symbol']:d['sold'] for d in p['details']} if p else {}
     adv={}
     if qstats is not None and {'symbol','adv'}.issubset(qstats.columns):
@@ -979,19 +994,20 @@ def liquidity(root,data,t):
     quality_map=dict(zip(qstats['symbol'],qstats['quality_status'])) if qstats is not None and 'quality_status' in qstats else {}
     for s,q in quotes.items():
         depth=sum(v for _,v in q.bids)
-        qty=sold_map.get(s,0)
+        qty=sold_map.get(s)
         a=adv.get(s)
-        participation=qty/a if a is not None and pd.notna(a) and a>0 else None
+        participation=qty/a if qty is not None and a is not None and pd.notna(a) and a>0 else None
         spread=((q.ask1-q.bids[0][0])/((q.ask1+q.bids[0][0])/2)*10000
                 if q.ask1 is not None and q.bids and q.ask1>0 else None)
         rows.append([s,fmt.shares(a),fmt.pct(participation),fmt.shares(depth),fmt.bps(spread),fmt.shares(qty)])
         if data.get('use_ssi') and (a is None or pd.isna(a) or a<=0):
             alerts.append(f"{s}: chưa tính được tỷ lệ tham gia ADV — "+HISTORY_STATUS.get(quality_map.get(s),'thiếu lịch sử hợp lệ'))
-        if qty>depth:alerts.append(f'{s}: khối lượng bán vượt độ sâu quan sát')
+        if qty is not None and qty>depth:alerts.append(f'{s}: khối lượng bán vượt độ sâu quan sát')
         if participation is not None and participation*100>part_threshold:
             alerts.append(f'{s}: tỷ lệ tham gia {fmt.pct(participation)} vượt ngưỡng {part_threshold}%')
-    st.markdown(html_table(['Mã','ADV','Tỷ lệ tham gia π','Độ sâu 3 bid','Spread (bps)','Dự kiến bán'],rows,numeric=(1,2,3,4,5),
-        tooltips={'ADV':'Khối lượng bình quân theo ngày từ file liquidity_stats','Tỷ lệ tham gia π':'Lượng bán theo B / ADV; không phải xác suất khớp'}),unsafe_allow_html=True)
+    sale_label='Dự kiến bán ('+strategy+')' if p else 'Dự kiến bán'
+    st.markdown(html_table(['Mã','ADV','Tỷ lệ tham gia π','Độ sâu 3 bid','Spread (bps)',sale_label],rows,numeric=(1,2,3,4,5),
+        tooltips={'ADV':'Khối lượng giao dịch bình quân theo ngày','Tỷ lệ tham gia π':'Lượng bán của phương án đang xem / ADV; không phải xác suất khớp'}),unsafe_allow_html=True)
     for message in alerts:st.warning(message)
     st.subheader('Độ sâu sổ lệnh theo mã')
     plot(charts.depth_fig(quotes,t),'EP05_depth')
@@ -1367,25 +1383,26 @@ def methods(root,data,t):
             {'label':'Ngưỡng tham gia ADV','value':show_number('participation_threshold_pct_default','%'),'note':'Ngưỡng cảnh báo mặc định'}
         ]),unsafe_allow_html=True)
 
-        def setting_row(label,key,description,percent=False):
-            v=config.get(key)
-            defined=isinstance(v,(int,float)) and not isinstance(v,bool)
-            value=(fmt.pct(v) if percent else fmt.num(v,4)) if defined else 'Chưa thiết lập'
-            klass='ok' if defined else 'warn'
+        params=st.session_state.get('ep_params',{})
+        def setting_row(label,value,description):
             return (
                 '<div class="ep-setting-row">'
                 '<div><div class="ep-setting-name">'+escape(label)+'</div>'
                 '<div class="ep-setting-description">'+escape(description)+'</div></div>'
-                '<span class="ep-pill '+klass+'">'+escape(value)+'</span></div>'
+                '<span class="ep-pill neutral">'+escape(value)+'</span></div>'
             )
 
+        fee_text=fmt.pct(params['fee']) if params.get('fee') is not None else 'Nhập khi lập phương án'
+        tax_text=fmt.pct(params['tax']) if params.get('tax') is not None else 'Nhập khi lập phương án'
+        cost_note=('Phí và thuế của phương án đã tính gần nhất; có thể thay đổi tại trang Lập phương án.'
+                   if params else 'Phí và thuế do người dùng nhập tại trang Lập phương án, mặc định 0%. Cần kiểm tra trước khi tính.')
         st.markdown(
             '<div class="ep-panel">'
             '<div class="ep-panel-title">Các giả định chi phí</div>'
-            '<div class="ep-panel-desc">Các giá trị trống không đồng nghĩa với chi phí bằng 0. Cần xác nhận trước khi đánh giá phương án bằng dữ liệu thật.</div>'
-            + setting_row('Phí giao dịch','fee_rate_default','Tỷ lệ phí bán mặc định',percent=True)
-            + setting_row('Thuế giao dịch','tax_rate_default','Tỷ lệ thuế/chi phí thuế mặc định',percent=True)
-            + setting_row('Hệ số tác động giá','impact_coefficient','Tham số ước lượng market impact (nếu dùng)')
+            '<div class="ep-panel-desc">'+escape(cost_note)+'</div>'
+            + setting_row('Phí giao dịch',fee_text,'Tỷ lệ phí bán giả định')
+            + setting_row('Thuế và chi phí khác',tax_text,'Tỷ lệ thuế và chi phí khác giả định')
+            + setting_row('Tác động giá động','Không áp dụng','Mô hình mô phỏng chi phí từ ba mức giá mua quan sát, không ước lượng thêm tác động giá động.')
             +'</div>',
             unsafe_allow_html=True
         )
