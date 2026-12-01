@@ -997,16 +997,29 @@ def liquidity(root,data,t):
     plot(charts.depth_fig(quotes,t),'EP05_depth')
     st.markdown(guide('Ba màu lần lượt biểu diễn khối lượng chờ mua tại ba mức giá.',
       'Độ sâu đang hiển thị không bảo đảm tồn tại đến lúc lệnh thật tới sàn.'),unsafe_allow_html=True)
-    st.subheader('Giới hạn bán toàn bộ vị thế (khoảng kịch bản)')
-    st.caption('Cận bi quan: chỉ thu tiền từ độ sâu hiện thấy; cận lạc quan: giả định phần thiếu được bán ở giá gần nhất. Đây là giả định minh họa, không phải dự báo.')
-    range_rows=[]
-    for s,held in holdings.items():
-        if s not in quotes:continue
-        z=sell_preview(quotes[s],held,0.,0.)
-        if z['uncovered']:
-            range_rows.append([s,fmt.shares(z['uncovered']),fmt.vnd(z['bound_low']),fmt.vnd(z['bound_high'])])
-    if range_rows:st.markdown(html_table(['Mã','Vượt độ sâu','Bi quan','Lạc quan'],range_rows,numeric=(1,2,3)),unsafe_allow_html=True)
-    else:note('Không có vị thế vượt độ sâu được quan sát, hoặc chưa nhập danh mục.')
+    st.subheader('Khả năng thanh lý toàn bộ danh mục')
+    positions={s:held for s,held in holdings.items() if held>0}
+    if not positions:
+        st.caption('Nhập danh mục tại trang Lập phương án để đánh giá khả năng thanh lý toàn bộ.')
+    else:
+        range_rows=[]
+        missing=[]
+        for s,held in positions.items():
+            if s not in quotes:
+                missing.append(s)
+                continue
+            z=sell_preview(quotes[s],held,0.,0.)
+            if z['uncovered']:
+                range_rows.append([s,fmt.shares(z['uncovered']),fmt.vnd(z['bound_low']),fmt.vnd(z['bound_high'])])
+        if missing:
+            st.warning('Chưa đủ sổ lệnh để đánh giá: '+', '.join(sorted(missing))+'.')
+        if range_rows:
+            st.warning('Một số vị thế vượt độ sâu ba mức giá mua quan sát được.')
+            st.caption('Giá trị trước phí và thuế: cận thấp chỉ tính lượng được bao phủ; cận cao giả định phần thiếu bán ở giá gần nhất. Đây là kịch bản minh họa, không phải dự báo.')
+            st.markdown(html_table(['Mã','Vượt độ sâu','Cận thấp','Cận cao'],range_rows,numeric=(1,2,3)),unsafe_allow_html=True)
+        elif not missing:
+            st.success('Toàn bộ vị thế trong danh mục nằm trong độ sâu ba mức giá mua quan sát được.')
+            st.caption('Đánh giá theo snapshot hiện tại, chưa xét điều kiện lô bán và không bảo đảm khớp lệnh thực tế.')
     if qstats is None:st.caption('Chưa có ADV để tính tỷ lệ tham gia.')
     else:
         st.download_button('Tải bảng thanh khoản CSV',fmt.csv_bom(qstats),'ExitPlan_liquidity.csv','text/csv',icon=':material/download:')
@@ -1125,8 +1138,7 @@ def data_page(root,data,t):
                 {'label':'Mã tích lũy','value':fmt.num(b.symbol.nunique()) if valid else '–'},
                 {'label':'Ngày giao dịch tích lũy','value':fmt.num(b.ts_vn.dt.date.nunique()) if valid else '–'}
             ]),unsafe_allow_html=True)
-            with st.expander('Chi tiết kiểm tra SSI'):
-                st.json(qa)
+            st.caption('Báo cáo chất lượng chi tiết được lưu riêng trong thư mục kết quả kiểm chứng.')
         else:st.info('Chưa có báo cáo chất lượng SSI.')
     quality=data['quality']
     if quality is None or quality.empty:
@@ -1221,12 +1233,55 @@ def data_page(root,data,t):
     st.caption('Múi giờ Asia/Ho_Chi_Minh (UTC+7); dashboard hỗ trợ bộ thu thập SSI độc lập, hoặc đọc dữ liệu đã lưu.')
 
 
+def _render_test_results(folder):
+    st.subheader('Kiểm thử tự động')
+    path=folder/'test_results.xml'
+    if path.is_file():
+        from xml.etree import ElementTree
+        try:
+            report=ElementTree.parse(path).getroot()
+            cases=list(report.iter('testcase'))
+            if not cases:
+                st.info('Chưa có trường hợp kiểm thử trong báo cáo đã lưu.')
+                return
+            counts={'passed':0,'failed':0,'errors':0,'skipped':0}
+            for case in cases:
+                state=('errors' if case.find('error') is not None else
+                       'failed' if case.find('failure') is not None else
+                       'skipped' if case.find('skipped') is not None else 'passed')
+                counts[state]+=1
+            st.markdown(cards_html([
+                {'label':'Tổng kiểm thử','value':fmt.num(len(cases))},
+                {'label':'Thành công','value':fmt.num(counts['passed'])},
+                {'label':'Thất bại / lỗi','value':fmt.num(counts['failed']+counts['errors'])},
+                {'label':'Bỏ qua','value':fmt.num(counts['skipped'])}
+            ]),unsafe_allow_html=True)
+            if counts['failed'] or counts['errors']:
+                st.warning('Báo cáo đã lưu ghi nhận kiểm thử không thành công.')
+            elif counts['skipped']:
+                st.info('Các kiểm thử đã thực hiện đều đạt; có trường hợp bị bỏ qua.')
+            else:
+                st.success('Toàn bộ kiểm thử trong báo cáo đã lưu đều đạt.')
+            st.caption('Nguồn: báo cáo pytest đã lưu. Không phải kết quả kiểm thử tự động tại thời điểm mở dashboard.')
+        except (OSError,ElementTree.ParseError,ValueError):
+            st.warning('Không đọc được báo cáo kiểm thử đã lưu.')
+    elif (folder/'test_results.csv').is_file():
+        try:
+            st.markdown(frame_table(pd.read_csv(folder/'test_results.csv'),max_rows=80),unsafe_allow_html=True)
+            st.caption('Kết quả kiểm thử đã lưu.')
+        except (OSError,ValueError):
+            st.warning('Không đọc được bảng kết quả kiểm thử.')
+    else:
+        st.info('Chưa có báo cáo kiểm thử được lưu kèm theo sản phẩm.')
+
+
 def validation(root,data,t):
     source_labels(data)
     folder=Path(root)/'outputs/tables'
     files=sorted(folder.glob('validation_*_ssi.csv')) if data.get('use_ssi') else sorted(f for f in folder.glob('validation_*.csv') if not f.stem.endswith('_ssi'))
     if not files:
-        st.warning('Chưa có dữ liệu: cần file outputs/tables/validation_*.csv')
+        st.info('Chưa có bảng kiểm chứng mô hình được lưu.')
+        _render_test_results(folder)
         return
     st.markdown('**Bảng kiểm chứng**')
     filenames=[f.name for f in files]
@@ -1269,11 +1324,7 @@ def validation(root,data,t):
         else:st.caption('Không có dữ liệu phù hợp để tạo biểu đồ từ bảng này; chỉ hiển thị giá trị được lưu.')
     except Exception as ex:st.error(f'Không đọc được {selections}: {ex}')
     st.caption('Kết quả kiểm chứng cần dùng dữ liệu thật và công bố mẫu/tần suất trước khi kết luận mô hình ổn định.')
-    st.subheader('Kiểm thử tự động')
-    path=folder/'test_results.csv'
-    if path.exists():
-        st.markdown(frame_table(pd.read_csv(path),max_rows=80),unsafe_allow_html=True)
-    else:st.info('Chưa có dữ liệu: cần file outputs/tables/test_results.csv sau khi chạy pytest.')
+    _render_test_results(folder)
 
 
 def methods(root,data,t):
