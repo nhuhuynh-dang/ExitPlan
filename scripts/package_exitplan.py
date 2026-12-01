@@ -24,6 +24,8 @@ OPTIONAL_DATA = (
     "outputs/tables/intraday_daily_analysis.csv",
     "outputs/tables/intraday_analysis_summary.csv",
     "outputs/tables/pytest_result.txt",
+    "outputs/tables/test_results.xml",
+    "outputs/tables/test_results.csv",
     "outputs/tables/strategy_comparison_detail.csv",
     "outputs/tables/strategy_comparison_summary.csv",
     "outputs/tables/lambda_sensitivity_summary.csv",
