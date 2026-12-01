@@ -115,7 +115,7 @@ Phát lại phương án B trên sổ lệnh SSI đã lưu (phí và thuế dư�
 py scripts/validate_recorded.py --holdings HPG:5000 VPB:4000 ACB:3000 --target 100000000 --fee 0.0015 --tax 0.001 --lambda-weight 0.5 --interval-seconds 60 --through 2026-11-30 --out outputs/tables/replay_recheck
 ```
 
-Lệnh trên ghi kết quả vào thư mục riêng, chốt dữ liệu đến 30/11/2026 và lưu thời điểm chạy theo giờ Việt Nam. Replay chỉ sử dụng thời điểm có đủ sổ lệnh đồng bộ, không đo tỷ lệ khớp lệnh thật.
+Lệnh trên ghi kết quả vào thư mục riêng, chốt dữ liệu đến 30/11/2026 và lưu thời điểm chạy theo giờ Việt Nam. Replay chỉ sử dụng thời điểm có đủ sổ lệnh đồng bộ, không đo tỷ lệ khớp lệnh thật. Lần chạy đối chiếu trên máy tác giả lúc 14:35:54 ngày 01/12/2026 (UTC+7), phiên bản `payoff_minmax_v1`, xác nhận 99/226 thời điểm hợp lệ, 127 thiếu dữ liệu đồng bộ, 0 lỗi tối ưu, CV tiền ròng 0,4733%; tập dữ liệu chốt 30/11/2026 không thay đổi.
 
 **Kiểm chứng sau khi chuẩn hóa mô hình:**
 
@@ -125,7 +125,7 @@ py scripts/validate_robustness.py
 
 Script chạy trên toàn bộ snapshot SSI đã lưu; có thể thêm `--day 2026-11-30` để chỉ chọn một ngày. Tại mỗi thời điểm hợp lệ, tối ưu A/B/C/P, cố định lượng bán và đánh giá trên sổ lệnh quan sát đầu tiên từ t+60, t+120 hoặc t+300 giây đến thời điểm đó cộng 30 giây, trong cùng phiên. Không tái tối ưu lượng bán khi đánh giá độ trễ, không forward-fill. Báo riêng số cặp đủ dữ liệu, tỷ lệ lượng bán được độ sâu bao phủ, tiền ròng, thiếu hụt và tỷ lệ đạt mục tiêu sau độ trễ; không phải tỷ lệ khớp lệnh thật. Kiểm tra độ nhạy λ (0; 0,25; 0,5; 0,75; 1) và phí (0,05%; 0,15%; 0,30% với tham số mặc định). Xuất `robustness_*.csv`, `robustness_summary.json` và biểu đồ HTML từ kết quả thật. Các tỷ lệ trong CSV là dạng 0–1, trừ coverage_pct/coverage_mean_pct.
 
-**Kiểm tra bổ sung độ sâu và sức chịu đựng:** `py scripts/audit_depth_stress.py`. Script đọc bộ kết quả robustness đã lưu và snapshot tương ứng, đo tỷ lệ lượng bán phương án B được bao phủ ở mức bid tốt nhất, thử mục tiêu 230 và 250 triệu đồng trên cùng danh mục, tách trường hợp không đủ khả năng thanh lý khỏi lỗi solver. Kết quả mới được ghi vào `outputs/tables/depth_stress/`, không ghi đè kết quả chính. Chưa công bố số liệu kiểm chứng bổ sung cho đến khi thực sự chạy trên dữ liệu SSI cục bộ.
+**Kiểm tra bổ sung độ sâu và sức chịu đựng:** `py scripts/audit_depth_stress.py`. Script đọc bộ kết quả robustness đã lưu và snapshot tương ứng, đo tỷ lệ lượng bán phương án B được bao phủ ở mức bid tốt nhất, thử mục tiêu 230 và 250 triệu đồng trên cùng danh mục, tách trường hợp không đủ khả năng thanh lý khỏi lỗi solver. Kết quả mới được ghi vào `outputs/tables/depth_stress/`, không ghi đè kết quả chính. Đã thực hiện kiểm chứng bổ sung trên máy tác giả ngày 01/12/2026. Kết quả chi tiết lưu cục bộ; việc chia sẻ kết quả và dữ liệu tuân theo phạm vi cấp phép của nhà cung cấp.
 
 **Đối chiếu đơn vị SSI (bên vận hành):**
 
@@ -148,7 +148,7 @@ Có thể bỏ `--online` để chỉ so khớp bản tin raw và snapshot đã 
 | Kiểm chứng sau độ trễ 60 / 120 / 300 giây | 60 / 57 / 37 cặp hợp lệ; tỷ lệ đạt mục tiêu 100% trên các cặp này |
 | Phân tích độ nhạy λ / phí bán | 99 / 97 snapshot chung hợp lệ |
 
-Các số liệu trong bảng trên là kết quả sau chuẩn hóa, lấy từ lần kiểm chứng trên tập dữ liệu chốt ngày 30/11/2026. Các tệp replay cũ (nếu còn) chỉ là kết quả lịch sử; không dùng thay cho `robustness_*.csv` hoặc kết quả replay có `model_version=payoff_minmax_v1`. Chỉ 60/99, 57/99 và 37/99 thời điểm có cặp kiểm chứng tương ứng với độ trễ 60, 120 và 300 giây. Tỷ lệ đạt 100% có điều kiện trên các cặp hợp lệ, không phải trên toàn bộ 226 thời điểm và không phải xác suất khớp lệnh. Danh mục thử nghiệm có ba mã thanh khoản tương đối cao; cần kiểm tra tỷ lệ lượng bán được bao phủ ở bid 1 và thử mục tiêu lớn hơn trước khi khái quát. Dữ liệu OHLCV 10 ngày không tương đương sổ lệnh WebSocket 10 ngày. Không coi tỷ lệ đạt mục tiêu tại thời điểm tối ưu là bằng chứng dự báo độc lập.
+Các số liệu trong bảng trên là kết quả sau chuẩn hóa, lấy từ lần kiểm chứng trên tập dữ liệu chốt ngày 30/11/2026. Các tệp replay cũ (nếu còn) chỉ là kết quả lịch sử; không dùng thay cho `robustness_*.csv` hoặc kết quả replay có `model_version=payoff_minmax_v1`. Chỉ 60/99, 57/99 và 37/99 thời điểm có cặp kiểm chứng tương ứng với độ trễ 60, 120 và 300 giây. Tỷ lệ đạt 100% có điều kiện trên các cặp hợp lệ, không phải trên toàn bộ 226 thời điểm và không phải xác suất khớp lệnh. Kiểm tra bổ sung trên cùng mẫu xác nhận lượng bán của kịch bản cơ sở phần lớn được bao phủ ở bid 1. Khi tăng mục tiêu, phương án có thể không còn đạt số tiền mong muốn sau độ trễ dù độ sâu quan sát vẫn bao phủ lượng bán; mục tiêu vượt năng lực thanh lý được xử lý bằng cách tối đa hóa tiền ròng và báo thiếu hụt, không coi là lỗi solver. Không khái quát các kết quả này sang cổ phiếu kém thanh khoản hoặc mọi điều kiện thị trường. Dữ liệu OHLCV 10 ngày không tương đương sổ lệnh WebSocket 10 ngày. Không coi tỷ lệ đạt mục tiêu tại thời điểm tối ưu là bằng chứng dự báo độc lập.
 
 ## 6. Cấu trúc dự án
 
