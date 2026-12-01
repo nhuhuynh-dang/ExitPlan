@@ -30,23 +30,6 @@ Launcher tự tạo môi trường `.venv` và cài các thư viện từ `requi
 
 Nếu Linux chưa có mô-đun venv, cài gói Python venv phù hợp với bản phân phối. Nếu cần cài lại thư viện, thêm `--reinstall` vào lệnh launcher.
 
-### Dành cho người chuẩn bị bài nộp
-
-Trên máy đã có dữ liệu SSI của đồ án, dừng dashboard và chỉ đóng gói khi được phép chia sẻ dữ liệu với người nhận:
-
-```powershell
-py scripts/package_exitplan.py --include-ssi-data
-```
-
-File kết quả: `dist/ExitPlan_Submission.zip`. Gói chứa mã nguồn, tài liệu, ba tệp SSI bắt buộc (snapshot, danh mục, OHLCV), các kết quả SSI có sẵn được chọn lọc và manifest SHA-256. Không chứa API Key, Secret, token, .env, thư mục .git, .venv hoặc raw logs. Không tự tải lên GitHub. Giải nén ZIP sang một thư mục khác, mở PowerShell tại thư mục chứa `run_exitplan.py`, bỏ biến môi trường SSI và thử launcher trước khi gửi:
-
-```powershell
-Remove-Item Env:SSI_API_KEY, Env:SSI_API_SECRET -ErrorAction SilentlyContinue
-py run_exitplan.py
-```
-
-Kiểm tra Tổng quan, nhập danh mục HPG 5.000 / VPB 4.000 / ACB 3.000, mục tiêu 100 triệu đồng, phí 0,15%, thuế 0,10%, λ = 0,5; xác nhận đủ bốn phương án A/B/C/P và xuất CSV. Dừng ứng dụng rồi chạy `.\.venv\Scripts\python.exe -m pytest -q` trong thư mục vừa giải nén. Nếu không được phép chia sẻ dữ liệu SSI, không dùng cờ `--include-ssi-data`. Chế độ `--demo` là dữ liệu giả lập riêng, không phải bản tái lập thực nghiệm SSI.
-
 ### Nếu chỉ tải mã nguồn từ GitHub
 
 ```powershell
