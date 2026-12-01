@@ -24,3 +24,11 @@ data/processed/ssi_*.lock
 
 # Local submission bundles (may contain licensed market data).
 dist/
+
+# Local supplemental validation results derived from SSI data.
+outputs/tables/replay_recheck/
+outputs/tables/depth_stress/
+outputs/tables/robustness_*.csv
+outputs/tables/robustness_*.json
+outputs/tables/robustness_*.html
+outputs/tables/ssi_unit_audit_*.csv
