@@ -1203,7 +1203,7 @@ body [data-testid="stPopoverBody"] button[kind="primary"] * {
     extra_css+=controls_css+modern_css
     css=css.replace('</style>', extra_css+'\n'.join(nav_icons)+'</style>')
     for a,b in rep.items():css=css.replace(a,b)
-    return css + overview_css(mode) + stock_preview_css(mode) + rerun_visual_css() + compare_css(mode) + sidebar_spacing_css()
+    return css + overview_css(mode) + stock_preview_css(mode) + rerun_visual_css() + compare_css(mode) + sidebar_spacing_css() + support_pages_css(mode)
 
 def compare_css(mode):
     """Scoped results page styling plus the explicit add button's states."""
@@ -1634,3 +1634,84 @@ def sidebar_spacing_css():
 }
 </style>
 """
+
+
+def support_pages_css(mode):
+    """Shared, scoped visual system for liquidity, history, data, validation and methods."""
+    p=palette(mode)
+    tokens={
+        '__S_BG__':p['bg'],'__S_SURFACE__':p['surface'],'__S_TEXT__':p['text'],
+        '__S_MUTED__':p['muted'],'__S_BORDER__':p['border'],'__S_ACCENT__':p['accent'],
+        '__S_TINT__':mix(p['surface'],p['accent'],.075),
+        '__S_HEAD__':mix(p['surface'],p['text'],.055),
+        '__S_BUTTON__':'#0F172A' if mode=='Tối' else '#FFFFFF',
+    }
+    style="""
+<style>
+.stApp [data-testid="stAppViewContainer"]:has(.st-key-ep_support_body){background:__S_BG__ !important;}
+.st-key-ep_support_body{container-type:inline-size;min-width:0;}
+.st-key-ep_support_body [data-testid="stVerticalBlock"]{gap:12px;}
+.stApp .st-key-ep_support_body [class*="st-key-ep_sup_"]{
+    background:__S_SURFACE__ !important;border:1px solid __S_BORDER__ !important;
+    border-radius:14px !important;padding:18px !important;min-width:0;
+    box-shadow:0 3px 14px rgba(15,40,75,.045);
+}
+.st-key-ep_support_body .ep-overview-section-title{margin:0 0 4px;}
+.st-key-ep_support_body .ep-overview-section-title h2{color:__S_TEXT__ !important;font-size:1.04rem !important;}
+.stApp .st-key-ep_support_body [data-testid="stCaptionContainer"] p,
+.stApp .st-key-ep_support_body .ep-kpi-note,
+.stApp .st-key-ep_support_body .ep-panel-desc,
+.stApp .st-key-ep_support_body .ep-setting-description{
+    color:__S_MUTED__ !important;font-size:.82rem !important;line-height:1.6 !important;
+}
+.st-key-ep_support_body [data-testid="stWidgetLabel"] p{font-size:.85rem;font-weight:650;color:__S_TEXT__;}
+.st-key-ep_support_body .ep-kpi-grid{gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:stretch;margin:4px 0;}
+.stApp .st-key-ep_support_body .ep-kpi-grid .ep-card{
+    display:flex !important;align-items:flex-start !important;flex-direction:column !important;gap:10px;
+    min-height:140px !important;padding:16px !important;background:__S_SURFACE__ !important;
+    border:1px solid __S_BORDER__ !important;border-radius:13px !important;
+    box-shadow:0 3px 12px rgba(15,40,75,.04) !important;
+}
+.st-key-ep_support_body .ep-card-copy{width:100%;min-width:0;}
+.st-key-ep_support_body .ep-card-icon{width:36px;height:36px;min-width:36px;border-radius:10px;}
+.st-key-ep_support_body .ep-kpi-value{font-size:clamp(1.35rem,2vw,1.9rem) !important;font-weight:800;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.st-key-ep_support_body .ep-kpi-label{font-size:.83rem !important;font-weight:650;line-height:1.45;}
+.stApp .st-key-ep_support_body .ep-table-wrap{border:1px solid __S_BORDER__ !important;border-radius:10px !important;overflow-x:auto !important;box-shadow:none !important;margin:4px 0 !important;}
+.stApp .st-key-ep_support_body .ep-table{font-size:.84rem;min-width:560px;}
+.stApp .st-key-ep_support_body .ep-table th{background:__S_HEAD__ !important;color:__S_TEXT__ !important;font-size:.79rem;white-space:normal;}
+.stApp .st-key-ep_support_body .ep-table :is(th,td){padding:12px 11px;line-height:1.45;}
+.stApp .st-key-ep_support_body .ep-table td{font-variant-numeric:tabular-nums;}
+.stApp .st-key-ep_support_body [data-testid="stPlotlyChart"]{width:100%;min-width:0;border:0 !important;box-shadow:none !important;padding:0 !important;border-radius:0 !important;}
+.stApp .st-key-ep_support_body [data-testid="stAlert"]{border-radius:10px !important;}
+.stApp .st-key-ep_support_body [data-testid="stAlert"] p{font-size:.85rem;line-height:1.55;}
+.stApp .st-key-ep_support_body .ep-panel{background:__S_SURFACE__ !important;border:1px solid __S_BORDER__ !important;border-radius:12px !important;box-shadow:none !important;margin:4px 0 !important;padding:16px !important;}
+.st-key-ep_support_body .ep-info-row,.st-key-ep_support_body .ep-setting-row{gap:14px;align-items:center;padding:12px 0;}
+.st-key-ep_support_body .ep-info-val{overflow-wrap:anywhere;min-width:0;}
+.stApp .st-key-ep_support_body .ep-method-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.stApp .st-key-ep_support_body .ep-method-grid .ep-method{
+    background:__S_SURFACE__ !important;border:1px solid __S_BORDER__ !important;
+    border-radius:12px !important;min-height:0;padding:16px !important;box-shadow:none !important;
+}
+.st-key-ep_support_body .ep-method-grid .ep-method h3{font-size:1rem !important;color:__S_TEXT__ !important;margin:0 0 9px;}
+.st-key-ep_support_body .ep-method-grid .ep-method p{font-size:.86rem !important;line-height:1.7;color:__S_TEXT__ !important;}
+.stApp .st-key-ep_support_body [data-testid="stButton"] button[kind="primary"]{
+    background:__S_ACCENT__ !important;color:__S_BUTTON__ !important;border-color:__S_ACCENT__ !important;
+}
+.stApp .st-key-ep_support_body [data-testid="stButton"] button[kind="primary"] *{color:inherit !important;}
+.stApp .st-key-ep_support_body [data-testid="stDownloadButton"] button{
+    background:__S_SURFACE__ !important;border:1px solid __S_BORDER__ !important;color:__S_TEXT__ !important;border-radius:10px !important;min-height:40px;
+}
+.stApp .st-key-ep_support_body [data-testid="stDownloadButton"] button:hover{background:__S_TINT__ !important;border-color:__S_ACCENT__ !important;}
+@container(max-width:720px){
+    .stApp .st-key-ep_support_body [class*="st-key-ep_sup_"]{padding:12px !important;}
+    .st-key-ep_support_body .ep-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+    .stApp .st-key-ep_support_body .ep-method-grid{grid-template-columns:1fr;}
+}
+@container(max-width:400px){
+    .st-key-ep_support_body .ep-kpi-grid{grid-template-columns:1fr;}
+    .st-key-ep_support_body .ep-info-row,.st-key-ep_support_body .ep-setting-row{flex-wrap:wrap;align-items:flex-start;}
+}
+</style>
+"""
+    for key,value in tokens.items():style=style.replace(key,value)
+    return style
