@@ -57,7 +57,7 @@ def sidebar_live(root):
     info=worker.snapshot()
     if not operator_live_enabled():
         st.markdown("**Dữ liệu thị trường**")
-        st.caption("Dữ liệu đã lưu · Không cần API cá nhân")
+        st.caption("Dữ liệu đã lưu")
         try:
             from src.app.pages import _market_parquet
             books,_=_market_parquet(root,"data/processed/ssi_book_snapshots.parquet")
