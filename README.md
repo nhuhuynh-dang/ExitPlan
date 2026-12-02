@@ -11,7 +11,7 @@ ExitPlan là ứng dụng hỗ trợ nhà đầu tư cá nhân xây dựng phư�
 ### Dành cho người nhận đồ án
 
 1. Cài Python 3.11 hoặc 3.12 từ [python.org](https://www.python.org/downloads/). Trên Windows, chọn cài Python Launcher hoặc thêm Python vào PATH.
-2. Giải nén gói ZIP đã nộp (tên tệp có thể được đổi theo quy định học phần) và mở terminal tại thư mục `ExitPlan` chứa `run_exitplan.py`. Không chạy trực tiếp bên trong ZIP.
+2. Giải nén gói ZIP đã nộp (tên tệp có thể được đổi theo quy định học phần) vào một thư mục riêng mang tên bài nộp và mở terminal tại thư mục chứa trực tiếp `run_exitplan.py`. ZIP không có lớp thư mục `ExitPlan` trung gian. Không chạy trực tiếp bên trong ZIP.
 3. Chạy một lệnh:
 
 **Windows (PowerShell):**
