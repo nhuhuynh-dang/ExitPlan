@@ -1310,7 +1310,14 @@ def validation(root,data,t):
     folder=Path(root)/'outputs/tables'
     with st.container(key='ep_sup_validation_tests'):
         _render_test_results(folder)
-    files=sorted(folder.glob('validation_*_ssi.csv')) if data.get('use_ssi') else sorted(f for f in folder.glob('validation_*.csv') if not f.stem.endswith('_ssi'))
+    # Prefer the explicitly frozen final replay, not an earlier root-level run.
+    replay_folder=folder/'replay_final'
+    final_replay=replay_folder/'validation_replay_ssi.csv'
+    if data.get('use_ssi') and final_replay.is_file():
+        folder=replay_folder
+        files=[final_replay]
+    else:
+        files=sorted(folder.glob('validation_*_ssi.csv')) if data.get('use_ssi') else sorted(f for f in folder.glob('validation_*.csv') if not f.stem.endswith('_ssi'))
     if not files:
         st.info('Chưa có bảng kiểm chứng mô hình được lưu.')
         return
@@ -1337,7 +1344,7 @@ def validation(root,data,t):
                                  use_container_width=True):
                         st.session_state[choice_key]=filename
             selections=st.session_state[choice_key]
-            st.caption('Đang xem: '+selections)
+            st.caption('Đang xem: '+str((folder/selections).relative_to(Path(root))))
         else:
             selections=st.selectbox('Chọn tệp kiểm chứng',filenames,
                                     index=filenames.index(st.session_state[choice_key]))
