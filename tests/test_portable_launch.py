@@ -42,16 +42,17 @@ def test_portable_package_keeps_required_data_and_excludes_secrets(tmp_path):
     bundle.package(root,target)
     with zipfile.ZipFile(target) as z:
         names=set(z.namelist())
-        manifest=json.loads(z.read("ExitPlan/PACKAGE_MANIFEST.json"))
-        assert "ExitPlan/run_exitplan.py" in names
-        assert all("ExitPlan/"+p in names for p in bundle.REQUIRED_DATA)
-        assert "ExitPlan/data/processed/ssi_intraday_1m_example.parquet" in names
-        assert "ExitPlan/.env.example" in names
-        assert z.read("ExitPlan/.env.example").decode("utf-8").splitlines() == template.splitlines()
-        assert not any((".env" in p and p != "ExitPlan/.env.example")
+        manifest=json.loads(z.read("PACKAGE_MANIFEST.json"))
+        assert "run_exitplan.py" in names
+        assert not any(p.startswith("ExitPlan/") for p in names)
+        assert all(p in names for p in bundle.REQUIRED_DATA)
+        assert "data/processed/ssi_intraday_1m_example.parquet" in names
+        assert ".env.example" in names
+        assert z.read(".env.example").decode("utf-8").splitlines() == template.splitlines()
+        assert not any((".env" in p and p != ".env.example")
                        or "secrets.toml" in p or "data/raw/" in p
-                       or "__pycache__" in p or "/.venv/" in p for p in names)
-        assert set(manifest)=={p.removeprefix("ExitPlan/") for p in names
+                       or "__pycache__" in p or ".venv/" in p for p in names)
+        assert set(manifest)=={p for p in names
                                if not p.endswith("PACKAGE_MANIFEST.json")}
 
 
