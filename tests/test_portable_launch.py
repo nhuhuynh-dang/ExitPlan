@@ -32,6 +32,12 @@ def test_portable_package_keeps_required_data_and_excludes_secrets(tmp_path):
                      "data/raw/private.jsonl",".env",".streamlit/secrets.toml",
                      ".venv/secret.py","src/__pycache__/temp.py",
                      "data/processed/ssi_intraday_1m_example.parquet"))
+    # The public configuration template is required, but all values must be blank.
+    template = (bundle.ROOT / ".env.example").read_text(encoding="utf-8")
+    assignments = [line.strip() for line in template.splitlines()
+                   if line.strip() and not line.lstrip().startswith("#")]
+    assert set(assignments) == {"SSI_API_KEY=", "SSI_API_SECRET=", "NEO_WS_URL=", "NEO_JWT="}
+    (root / ".env.example").write_text(template, encoding="utf-8")
     target=tmp_path/"out.zip"
     bundle.package(root,target)
     with zipfile.ZipFile(target) as z:
@@ -40,8 +46,11 @@ def test_portable_package_keeps_required_data_and_excludes_secrets(tmp_path):
         assert "ExitPlan/run_exitplan.py" in names
         assert all("ExitPlan/"+p in names for p in bundle.REQUIRED_DATA)
         assert "ExitPlan/data/processed/ssi_intraday_1m_example.parquet" in names
-        assert not any(".env" in p or "secrets.toml" in p or "data/raw/" in p
-                       or "__pycache__" in p for p in names)
+        assert "ExitPlan/.env.example" in names
+        assert z.read("ExitPlan/.env.example").decode("utf-8").splitlines() == template.splitlines()
+        assert not any((".env" in p and p != "ExitPlan/.env.example")
+                       or "secrets.toml" in p or "data/raw/" in p
+                       or "__pycache__" in p or "/.venv/" in p for p in names)
         assert set(manifest)=={p.removeprefix("ExitPlan/") for p in names
                                if not p.endswith("PACKAGE_MANIFEST.json")}
 
