@@ -84,9 +84,9 @@ def package(root, output):
         with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
             for name in files:
                 data = (root / name).read_bytes()
-                archive.writestr("ExitPlan/" + name, data)
+                archive.writestr(name, data)
                 manifest[name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
-            archive.writestr("ExitPlan/PACKAGE_MANIFEST.json", json.dumps(manifest, indent=2))
+            archive.writestr("PACKAGE_MANIFEST.json", json.dumps(manifest, indent=2))
         tmp.replace(output)
     finally:
         if tmp.exists():
