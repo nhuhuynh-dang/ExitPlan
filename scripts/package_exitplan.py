@@ -53,6 +53,18 @@ def select_files(root):
                     "outputs/tables/robustness_*.csv",
                     "outputs/tables/robustness_summary.json",
                     "outputs/tables/robustness_tradeoff.html",
+                    "outputs/tables/robustness_final/robustness_*.csv",
+                    "outputs/tables/robustness_final/robustness_summary.json",
+                    "outputs/tables/robustness_final/robustness_tradeoff.html",
+                    "outputs/tables/depth_stress_final/depth_detail.csv",
+                    "outputs/tables/depth_stress_final/depth_summary.csv",
+                    "outputs/tables/depth_stress_final/stress_detail.csv",
+                    "outputs/tables/depth_stress_final/stress_summary.csv",
+                    "outputs/tables/depth_stress_final/stress_forward_detail.csv",
+                    "outputs/tables/depth_stress_final/stress_forward_summary.csv",
+                    "outputs/tables/depth_stress_final/metadata.json",
+                    "outputs/tables/replay_final/validation_replay_ssi.csv",
+                    "outputs/tables/replay_final/validation_replay_ssi_summary.json",
                     "outputs/tables/ssi_unit_audit_????????.csv"):
         selected.update(p.relative_to(root).as_posix() for p in root.glob(pattern) if p.is_file())
     for name in selected:
