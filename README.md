@@ -97,6 +97,8 @@ Chi tiết: [Hướng dẫn vận hành SSI](docs/SSI_OPERATOR_GUIDE.md) · [Cơ
 
 MILP lựa chọn lượng bán rời rạc theo lô 100 CP, tối đa 12 mã, giới hạn bởi số lượng sở hữu và độ sâu ba mức giá mua quan sát được. Tiền ròng bằng doanh số khớp mô phỏng trừ phí và thuế. HHI được tính sau khi tìm nghiệm; B và C tối ưu đại lượng đại diện cho mức tập trung, không trực tiếp tối ưu HHI. B dùng chuẩn hóa min–max theo hai nghiệm biên A/C: (1−λ)(C−C_A)/(C_C−C_A) + λ(S−S_C)/(S_A−S_C), với S là tổng bình phương giá trị còn lại chia cho bình phương giá trị danh mục ban đầu. Hai nghiệm biên được tối ưu theo thứ tự ưu tiên; khoảng bằng 0 được xử lý riêng, không ép các nghiệm λ phải khác nhau. Giới hạn 16 giây mỗi lần gọi solver, MIP relative gap 1e−8.
 
+Script `ssi_market_history.py` lưu tiến độ theo mã và tự xác thực lại một lần cho yêu cầu REST gặp lỗi 401; nếu 401 vẫn tiếp diễn, hoặc gặp 403/429, script dừng an toàn. Không ghi khóa bí mật vào dữ liệu.
+
 ADV20 sử dụng 20 phiên khối lượng giao dịch; Sigma20 sử dụng 20 lợi suất từ 21 giá đóng cửa trước ngày snapshot, có kiểm tra lịch giao dịch. Thiếu dữ liệu hợp lệ được hiển thị rõ thay vì thay bằng giá trị giả.
 
 ## 5. Kiểm chứng và tái lập kết quả
@@ -149,7 +151,9 @@ Có thể bỏ `--online` để chỉ so khớp bản tin raw và snapshot đã 
 | Mã có snapshot | 546 |
 | Số ngày có sổ lệnh (27, 30/11; 01, 02/12) | 4 |
 | OHLCV 1 phút (ACB, HPG, VPB), bộ lịch sử trước đó | 6.740 nến / 10 ngày giao dịch |
-| Kiểm thử tự động đã ghi nhận trước đó | 144 bài đạt; xem báo cáo pytest đi kèm để biết lần chạy mới nhất |
+| OHLCV ngày: mã có lịch sử trong tập snapshot | 546 |
+| Mã đủ ADV20 và Sigma20 theo lịch giao dịch | 456/546 (83,52%); 76 thiếu phiên, 14 chưa đủ mới |
+| Kiểm thử tự động trên máy tác giả | 150/150 đạt; 33 cảnh báo; 9,31 giây |
 | Kiểm chứng cấu hình cơ sở (`payoff_minmax_v1`) | 237/667 thời điểm hợp lệ; 430 thiếu dữ liệu đồng bộ; 0 lỗi tối ưu |
 | Kiểm chứng sau độ trễ 60 / 120 / 300 giây | 160 / 161 / 114 cặp hợp lệ |
 | Phân tích độ nhạy λ / phí bán | 237 / 233 snapshot chung hợp lệ |
