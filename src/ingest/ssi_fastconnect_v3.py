@@ -30,6 +30,10 @@ class SSIAuthError(RuntimeError):
     """Missing authorization or denied read-only API permissions."""
 
 
+class _SSIUnauthorized(SSIAuthError):
+    """A Market Data request returned 401; eligible for a bounded refresh."""
+
+
 class SSIResponseError(RuntimeError):
     """Malformed/missing data or market API error (without secret payloads)."""
 
@@ -67,12 +71,14 @@ def _format_date(value: date) -> str:
 
 
 class SSIReadOnlyClient:
-    def __init__(self, *, session=None, api_key=None, api_secret=None, timeout=20):
+    def __init__(self, *, session=None, api_key=None, api_secret=None, timeout=20,
+                 refresh_on_401=False):
         self.session = session if session is not None else requests.Session()
         self.api_key = api_key if api_key is not None else os.getenv("SSI_API_KEY", "")
         self.api_secret = api_secret if api_secret is not None else os.getenv("SSI_API_SECRET", "")
         self.timeout = timeout
         self._token = None
+        self.refresh_on_401 = refresh_on_401
         # Explicitly FIXED to SSI official HTTPS host; never accept a login URL from data.
         self.base_url = BASE_URL
 
@@ -108,6 +114,25 @@ class SSIReadOnlyClient:
     def _get(self, endpoint, params):
         if self._token is None:
             self.authenticate()
+        try:
+            return self._get_once(endpoint, params)
+        except _SSIUnauthorized as exc:
+            self._token = None
+            if not self.refresh_on_401:
+                raise SSIAuthError(str(exc)) from exc
+            # One refresh per failed request, not an unbounded retry loop.
+            time.sleep(2)
+            self.authenticate()
+            time.sleep(1)
+            try:
+                return self._get_once(endpoint, params)
+            except _SSIUnauthorized as repeated:
+                self._token = None
+                raise SSIAuthError(
+                    "SSI vẫn trả 401 sau khi làm mới token; dừng để kiểm tra quyền truy cập."
+                ) from repeated
+
+    def _get_once(self, endpoint, params):
         if endpoint not in (
             "/api/v3/data/securitiesByBoard",
             "/api/v3/data/ohlc",
@@ -127,7 +152,7 @@ class SSIReadOnlyClient:
         if resp.status_code == 204 and endpoint == "/api/v3/data/ohlc":
             return {"data": []}
         if resp.status_code == 401:
-            raise SSIAuthError("Token SSI hết hạn hoặc không hợp lệ (401). Chạy lại script.")
+            raise _SSIUnauthorized("Token SSI hết hạn hoặc không hợp lệ (401). Chạy lại script.")
         if resp.status_code == 403:
             raise SSIAuthError("SSI chưa cấp quyền đọc Market Data (403).")
         if resp.status_code == 429:
@@ -171,7 +196,9 @@ class SSIReadOnlyClient:
             code=_numeric_error_code(body)
             if code=="404204":
                 raise SSISymbolNotFound("SSI code 404204: không tìm thấy mã chứng khoán.")
-            if code and code.startswith(("401","403")):
+            if code and code.startswith("401"):
+                raise _SSIUnauthorized("SSI từ chối xác thực (SSI code %s)." % code)
+            if code and code.startswith("403"):
                 raise SSIAuthError("SSI từ chối xác thực/quyền (SSI code %s)." % code)
             if code and code.startswith("429"):
                 raise SSIResponseError("SSI giới hạn lượt gọi (SSI code %s); dừng để tránh gửi dồn." % code)
