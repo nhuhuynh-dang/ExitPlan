@@ -1,6 +1,7 @@
 """Resumable sequential download of official SSI daily history across exchanges.
 Catalog is securities, not a verified list of active common shares. Optional exact stockType filter.
-No synthetic data; stop on auth/network/rate-limit errors; checkpoint every successful symbol.
+No synthetic data; refresh token once per failed 401 request; stop on persistent auth,
+network or rate-limit errors; checkpoint every successful symbol.
 """
 import argparse
 import json
@@ -94,7 +95,7 @@ def main():
         tmp=fail_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(skipped,ensure_ascii=False),encoding="utf-8")
         tmp.replace(fail_path)
-    client=SSIReadOnlyClient()
+    client=SSIReadOnlyClient(refresh_on_401=True)
     attempted=0; failed=[]; stopped=False; stop_reason=None
     try:
         client.authenticate()
