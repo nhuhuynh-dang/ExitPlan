@@ -32,3 +32,8 @@ outputs/tables/robustness_*.csv
 outputs/tables/robustness_*.json
 outputs/tables/robustness_*.html
 outputs/tables/ssi_unit_audit_*.csv
+
+# Final local research outputs (may contain licensed SSI data).
+outputs/tables/robustness_final/
+outputs/tables/replay_final/
+outputs/tables/depth_stress_final/
