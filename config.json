@@ -9,5 +9,5 @@
   "impact_coefficient": null,
   "participation_threshold_pct_default": 10,
   "data_source": "SSI FastConnect V3 — OHLCV REST và quote/trade WebSocket đã ghi",
-  "note": "REST và đăng ký WebSocket đã xác nhận trên máy người dùng. Chưa có tick live được xác minh. Chỉ dùng snapshot sau kiểm tra schema, đơn vị, tuổi báo giá; không thay OHLCV cho sổ lệnh."
+  "note": "Dữ liệu REST và WebSocket SSI đã được thu thập, chuẩn hóa và kiểm chứng trên máy vận hành. Chỉ dùng snapshot sau kiểm tra schema, cấu trúc sổ lệnh và tuổi báo giá; đơn vị khối lượng chờ mua vẫn cần đối chiếu độc lập. Không thay OHLCV cho sổ lệnh."
 }
